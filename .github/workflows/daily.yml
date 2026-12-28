@@ -1,0 +1,51 @@
+name: Daily video build
+
+on:
+  workflow_dispatch:
+  schedule:
+    # 09:00 India Standard Time = 03:30 UTC
+    - cron: "30 3 * * *"
+
+permissions:
+  contents: read
+
+jobs:
+  build-cartoon:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg
+          pip install -r requirements.txt
+      - name: Build cartoon sample
+        run: python automation/run_pipeline.py --channel cartoon --output output/cartoon.mp4
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cartoon-video
+          path: output/cartoon.mp4
+          retention-days: 3
+
+  build-mystery:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg
+          pip install -r requirements.txt
+      - name: Build mystery sample
+        run: python automation/run_pipeline.py --channel mystery --output output/mystery.mp4
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mystery-video
+          path: output/mystery.mp4
+          retention-days: 3
