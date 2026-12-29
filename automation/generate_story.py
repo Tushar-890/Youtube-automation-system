@@ -27,7 +27,7 @@ def request_story(channel: str, theme: str) -> dict:
     prompt = f"""
 Create an original, family-friendly cartoon story for the YouTube channel BrambleBop.
 Theme seed: {theme or "invent a fresh, emotionally engaging premise"}.
-Target spoken runtime: 10 to 12 minutes, approximately 1,300 to 1,600 spoken words.
+Target spoken runtime: 10 to 12 minutes, approximately 1,500 to 1,700 spoken words. Do not stop early; give every scene substantial dialogue and complete the full episode.
 Write in natural, lively English. Make it genuinely entertaining, with a strong opening hook,
 clear character motivations, escalating complications, visual comedy, emotional payoff, and
 a satisfying ending. Do not imitate existing films, shows, books, creators, or copyrighted
@@ -58,13 +58,13 @@ Return ONLY valid JSON with this exact structure:
   "ending_message": "brief takeaway shown through the story, not preached"
 }}
 Create 12 to 18 scenes. Dialogue must carry the story. Every scene must contain meaningful
-visual action and dialogue. Ensure total spoken dialogue is at least 1,250 words.
+visual action and dialogue. Ensure total spoken dialogue is 1,500 to 1,700 words. Do not summarize scenes or compress dialogue. Finish all 12 to 18 scenes before returning JSON.
 """
 
     url = f"{API_ROOT}/{MODEL}:generateContent?key={key}"
     body = {
         "contents": [{"parts": [{"text": prompt}]}],
-        "generationConfig": {"temperature": 0.85, "responseMimeType": "application/json"}
+        "generationConfig": {"temperature": 0.85, "responseMimeType": "application/json", "maxOutputTokens": 8192}
     }
     req = urllib.request.Request(
         url, data=json.dumps(body).encode("utf-8"),
