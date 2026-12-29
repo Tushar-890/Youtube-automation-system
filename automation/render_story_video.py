@@ -218,7 +218,7 @@ def main():
             if not rendered_lines:
                 raise SystemExit(f"Scene {i} has no dialogue.")
             print(f"Rendered scene {i}/{len(scenes)} with {rendered_lines} speaker-focused shots",flush=True)
-        concat=td/"concat.txt"; concat.write_text("".join(f"file '{p.as_posix()}'\\n" for p in clips),encoding="utf-8")
+        concat.write_text("".join(f"file '{p.as_posix()}'" + chr(10) for p in clips),encoding="utf-8")
         run(["ffmpeg","-y","-f","concat","-safe","0","-i",str(concat),"-c","copy","-movflags","+faststart",str(out)])
     print(f"VIDEO_CREATED={out}"); print(f"SCENES_RENDERED={len(scenes)}"); print(f"SPEAKER_SHOTS={len(clips)}")
 
