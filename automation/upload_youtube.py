@@ -73,10 +73,16 @@ def main():
     )
     result = request.execute()
     video_id = result["id"]
+    video_url = "https://www.youtube.com/watch?v=" + video_id
     print("YOUTUBE_UPLOAD_SUCCESS=true")
     print("Video ID:", video_id)
     print("Privacy:", args.privacy)
-    print("Video URL:", "https://www.youtube.com/watch?v=" + video_id)
+    print("Video URL:", video_url)
+    output_path = os.environ.get("GITHUB_OUTPUT")
+    if output_path:
+        with open(output_path, "a", encoding="utf-8") as output:
+            output.write("video_id=" + video_id + "\\n")
+            output.write("video_url=" + video_url + "\\n")
 
 if __name__ == "__main__":
     main()
