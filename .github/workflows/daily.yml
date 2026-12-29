@@ -107,7 +107,7 @@ jobs:
             exit 0
           fi
           TITLE="$(python -c 'import json; print(json.load(open("output/bramblebop-story.json", encoding="utf-8")).get("title", "BrambleBop episode"))')"
-          MESSAGE="BrambleBop upload succeeded! $TITLE%0A$VIDEO_URL"
+          printf -v MESSAGE "BrambleBop upload succeeded! %s\\n%s" "$TITLE" "$VIDEO_URL"
           curl --fail --silent --show-error -X POST "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage" --data-urlencode "chat_id=${TELEGRAM_CHAT_ID}" --data-urlencode "text=${MESSAGE}"
       - name: Save episode for review
         uses: actions/upload-artifact@v4
