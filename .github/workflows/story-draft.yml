@@ -25,11 +25,11 @@ jobs:
 
       - name: Generate and validate original story
         env:
-          GEMINI_API_KEY: \${{ secrets.GEMINI_API_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
         run: |
           python automation/generate_story.py \
             --channel cartoon \
-            --theme "\${{ inputs.theme }}" \
+            --theme "${{ inputs.theme }}" \
             --output output/bramblebop-story.json
 
       - name: Save story draft
