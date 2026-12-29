@@ -1,3 +1,4 @@
+import argparse
 import json
 import os
 import sys
@@ -7,62 +8,75 @@ from googleapiclient.discovery import build
 from googleapiclient.http import MediaFileUpload
 
 EXPECTED_CHANNEL_ID = "UCl39d9hs9V5uIJtdO7pDEbg"
-
 SCOPES = [
     "https://www.googleapis.com/auth/youtube.upload",
-    "https://www.googleapis.com/auth/youtube.readonly"
+    "https://www.googleapis.com/auth/youtube.readonly",
 ]
 
-token_data = json.loads(os.environ["YOUTUBE_TOKEN_JSON"])
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("video_path")
+    parser.add_argument("--privacy", choices=("private", "unlisted", "public"), default="private")
+    parser.add_argument("--story", help="Story JSON used for title and description")
+    args = parser.parse_args()
 
-credentials = Credentials.from_authorized_user_info(
-    token_data,
-    SCOPES
-)
+    token_json = os.environ.get("YOUTUBE_TOKEN_JSON")
+    if not token_json:
+        raise RuntimeError("YOUTUBE_TOKEN_JSON secret is missing.")
+    token_data = json.loads(token_json)
+    credentials = Credentials.from_authorized_user_info(token_data, SCOPES)
+    youtube = build("youtube", "v3", credentials=credentials)
 
-youtube = build("youtube", "v3", credentials=credentials)
+    response = youtube.channels().list(part="snippet", mine=True).execute()
+    channels = response.get("items", [])
+    if not any(c["id"] == EXPECTED_CHANNEL_ID for c in channels):
+        raise RuntimeError("Wrong YouTube channel. Upload cancelled.")
 
-# Verify the correct channel.
-response = youtube.channels().list(
-    part="snippet",
-    mine=True
-).execute()
+    if not os.path.isfile(args.video_path):
+        raise FileNotFoundError(args.video_path)
 
-channels = response.get("items", [])
+    story = {}
+    if args.story:
+        with open(args.story, encoding="utf-8") as f:
+            story = json.load(f)
 
-if not any(c["id"] == EXPECTED_CHANNEL_ID for c in channels):
-    raise RuntimeError("Wrong YouTube channel. Upload cancelled.")
-
-if len(sys.argv) < 2:
-    raise RuntimeError("Video file path is missing.")
-
-video_path = sys.argv[1]
-
-if not os.path.isfile(video_path):
-    raise FileNotFoundError(video_path)
-
-request = youtube.videos().insert(
-    part="snippet,status",
-    body={
-        "snippet": {
-            "title": "BrambleBop | Quality Test Episode",
-            "description": "Private quality-test upload for BrambleBop. This video is not public.",
-            "categoryId": "1"
-        },
-        "status": {
-            "privacyStatus": "private",
-            "selfDeclaredMadeForKids": True
-        }
-    },
-    media_body=MediaFileUpload(
-        video_path,
-        mimetype="video/mp4",
-        resumable=True
+    title = str(story.get("title") or "BrambleBop | Hindi Cartoon Story").strip()
+    title = title[:100]
+    logline = str(story.get("logline") or "बच्चों के लिए एक मज़ेदार हिंदी कार्टून कहानी।").strip()
+    ending = str(story.get("ending_message") or "").strip()
+    description = (
+        "BrambleBop की ओर से बच्चों और परिवार के लिए एक मज़ेदार हिंदी कार्टून कहानी।\n\n"
+        + logline
+        + ("\n\nसीख: " + ending if ending else "")
+        + "\n\n#BrambleBop #HindiCartoon #KidsStories"
     )
-)
 
-result = request.execute()
+    request = youtube.videos().insert(
+        part="snippet,status",
+        body={
+            "snippet": {
+                "title": title,
+                "description": description,
+                "categoryId": "1",
+                "tags": ["BrambleBop", "Hindi Cartoon", "Kids Stories", "Hindi Kahani"],
+            },
+            "status": {
+                "privacyStatus": args.privacy,
+                "selfDeclaredMadeForKids": True,
+            },
+        },
+        media_body=MediaFileUpload(
+            args.video_path,
+            mimetype="video/mp4",
+            resumable=True,
+        ),
+    )
+    result = request.execute()
+    video_id = result["id"]
+    print("YOUTUBE_UPLOAD_SUCCESS=true")
+    print("Video ID:", video_id)
+    print("Privacy:", args.privacy)
+    print("Video URL:", "https://www.youtube.com/watch?v=" + video_id)
 
-print("Private upload successful!")
-print("Video ID:", result["id"])
-print("Privacy: Private")
+if __name__ == "__main__":
+    main()
