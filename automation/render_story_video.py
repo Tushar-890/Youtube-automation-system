@@ -13,6 +13,18 @@ W, H = 1280, 720
 BG = [(104,205,255),(255,190,112),(141,220,164),(186,164,255),(255,151,174)]
 VOICES = {"Narrator":"hi-IN-MadhurNeural","Golu":"hi-IN-MadhurNeural","Chiku":"hi-IN-SwaraNeural","Mili":"hi-IN-SwaraNeural"}
 
+def normalise_speaker(value):
+    raw=str(value or "Narrator").strip().casefold()
+    aliases={
+        "golu": ("golu","गोलू","গোলু"),
+        "chiku": ("chiku","चिकू"),
+        "mili": ("mili","मिली"),
+    }
+    for canonical, names in aliases.items():
+        if any(name in raw for name in names):
+            return canonical.title()
+    return "Narrator"
+
 def get_font(size, bold=False):
     paths = [
       "/usr/share/fonts/truetype/noto/NotoSansDevanagari-Bold.ttf" if bold else "/usr/share/fonts/truetype/noto/NotoSansDevanagari-Regular.ttf",
@@ -120,7 +132,7 @@ def draw_scene(path, story, scene, i, total):
     desc=str(scene.get("visual_description",""))
     lines=scene.get("dialogue",[])
     first_line=next((a for a in lines if str(a.get("text","")).strip()), {})
-    speaker=str(first_line.get("speaker","Narrator"))
+    speaker=normalise_speaker(first_line.get("speaker","Narrator"))
     first=str(first_line.get("text","")).strip()
     mood="surprised" if any(k in desc for k in ["अचानक","चौंक","डर","गिर","हैरान"]) else ("sad" if any(k in desc for k in ["उदास","रो","दुखी"]) else "happy")
     names=["Golu","Chiku","Mili"]
@@ -193,7 +205,7 @@ def main():
             for j,line in enumerate(scene.get("dialogue",[])):
                 spoken=str(line.get("text","")).strip()
                 if not spoken: continue
-                speaker=str(line.get("speaker","Narrator"))
+                speaker=normalise_speaker(line.get("speaker","Narrator"))
                 voice=VOICES.get(speaker,"hi-IN-MadhurNeural")
                 part=td/f"s{i:02d}_{j:03d}.mp3"
                 asyncio.run(speak_line(spoken,part,voice)); audio_parts.append(part)
