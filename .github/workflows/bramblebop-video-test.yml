@@ -33,8 +33,8 @@ jobs:
 
       - name: Generate BrambleBop story
         env:
-          GEMINI_API_KEY: \${{ secrets.GEMINI_API_KEY }}
-          STORY_THEME: \${{ inputs.theme }}
+          GEMINI_API_KEY: ${{ secrets.BRAMBLEBOP_GEMINI_KEY }}
+          STORY_THEME: ${{ inputs.theme }}
         run: |
           python automation/generate_story.py --channel cartoon --theme "$STORY_THEME" --output output/bramblebop-story.json
 
