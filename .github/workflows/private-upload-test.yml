@@ -7,6 +7,10 @@ on:
         description: "Optional story idea for this quality-test episode"
         required: false
         type: string
+  push:
+    paths:
+      - "automation/render_story_video.py"
+      - ".github/workflows/private-upload-test.yml"
 
 permissions:
   contents: read
