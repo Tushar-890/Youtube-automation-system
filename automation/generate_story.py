@@ -41,7 +41,7 @@ Return ONLY valid JSON with this exact structure:
   "audience": "Hindi-speaking children and family audience",
   "estimated_spoken_words": 1400,
   "characters": [
-    {{"name":"...", "visual_description":"distinctive original cartoon design"}}
+    {{"name":"Golu", "visual_description":"सुनहरा भालू, फ़िरोज़ी हुडी, नीली निकर, नारंगी बैग"}},\n    {{"name":"Chiku", "visual_description":"नारंगी लोमड़ी, बैंगनी ओवरऑल, गुलाबी कमीज़"}},\n    {{"name":"Mili", "visual_description":"हल्की हरी खरगोश, पीली स्टार वाली टी-शर्ट, नीली निकर"}}
   ],
   "scenes": [
     {{
@@ -97,7 +97,7 @@ The following BrambleBop episode draft is structurally complete but has only {wo
 Expand the existing episode to 1,300-1,500 Hindi spoken words. Preserve its title, premise, characters,
 scene order, and ending. Add natural, entertaining dialogue to the existing scenes; deepen reactions,
 comic timing, and character interaction. Do not add filler, repeat lines, or change the story's meaning.
-Return the COMPLETE revised story as valid JSON using exactly the same schema and all existing fields.
+Return the COMPLETE revised story as valid JSON using exactly the same schema and all existing fields. Keep the three recurring characters Golu, Chiku, and Mili and their established designs unchanged.
 Do not include markdown fences or commentary.
 
 CURRENT STORY JSON:
