@@ -9,7 +9,7 @@ on:
         type: string
   schedule:
     # 10:00 AM India Standard Time = 04:30 UTC
-    - cron: "30 4 * * *"
+    - cron: "0 5 * * *"
 
 permissions:
   contents: read
@@ -37,7 +37,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y ffmpeg fonts-noto-core
           python -m pip install --upgrade pip
-          pip install Pillow edge-tts
+          pip install Pillow edge-tts google-api-python-client google-auth
 
       - name: Generate and validate original story
         env:
@@ -86,6 +86,29 @@ jobs:
           print("TECHNICAL_QC=PASS")
           PY
 
+      - name: Upload public episode to BrambleBop
+        id: upload
+        env:
+          YOUTUBE_TOKEN_JSON: ${{ secrets.YOUTUBE_TOKEN_JSON }}
+        run: |
+          python automation/upload_youtube.py output/bramblebop-episode.mp4 --privacy public --story output/bramblebop-story.json
+
+      - name: Send successful-upload notification to Telegram
+        if: success()
+        continue-on-error: true
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          VIDEO_URL: ${{ steps.upload.outputs.video_url }}
+          VIDEO_TITLE: ${{ github.run_number }}
+        run: |
+          if [ -z "$TELEGRAM_BOT_TOKEN" ] || [ -z "$TELEGRAM_CHAT_ID" ]; then
+            echo "::warning::Telegram notification skipped: add TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID repository secrets."
+            exit 0
+          fi
+          TITLE="$(python -c 'import json; print(json.load(open("output/bramblebop-story.json", encoding="utf-8")).get("title", "BrambleBop episode"))')"
+          MESSAGE="BrambleBop upload succeeded! $TITLE%0A$VIDEO_URL"
+          curl --fail --silent --show-error -X POST "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage" --data-urlencode "chat_id=${TELEGRAM_CHAT_ID}" --data-urlencode "text=${MESSAGE}"
       - name: Save episode for review
         uses: actions/upload-artifact@v4
         with:
