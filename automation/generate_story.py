@@ -71,14 +71,30 @@ visual action and dialogue. Ensure all spoken dialogue is in Hindi Devanagari an
         url, data=json.dumps(body).encode("utf-8"),
         headers={"Content-Type": "application/json"}, method="POST"
     )
-    try:
-        with urllib.request.urlopen(req, timeout=180) as response:
-            payload = json.loads(response.read().decode("utf-8"))
-    except urllib.error.HTTPError as exc:
-        detail = exc.read().decode("utf-8", errors="replace")[:1200]
-        raise RuntimeError(f"Gemini API returned HTTP {exc.code}: {detail}") from exc
-    except urllib.error.URLError as exc:
-        raise RuntimeError(f"Could not reach Gemini API: {exc}") from exc
+    # Gemini can return transient 503/429 responses during busy periods.
+    # Retry the initial generation request too (previously only expansion retried).
+    payload = None
+    last_error = None
+    for retry in range(5):
+        try:
+            with urllib.request.urlopen(req, timeout=180) as response:
+                payload = json.loads(response.read().decode("utf-8"))
+            break
+        except urllib.error.HTTPError as exc:
+            detail = exc.read().decode("utf-8", errors="replace")[:1200]
+            last_error = f"HTTP {exc.code}: {detail}"
+            if exc.code not in (429, 500, 502, 503, 504) or retry == 4:
+                raise RuntimeError(f"Gemini API returned {last_error}") from exc
+        except urllib.error.URLError as exc:
+            last_error = str(exc)
+            if retry == 4:
+                raise RuntimeError(f"Could not reach Gemini API after retries: {exc}") from exc
+        delay = min(60, 8 * (2 ** retry))
+        print(f"Gemini temporarily unavailable ({last_error}); retrying in {delay}s ({retry + 1}/5)...", flush=True)
+        time.sleep(delay)
+
+    if payload is None:
+        raise RuntimeError(f"Gemini story generation failed after retries: {last_error}")
 
     try:
         raw = payload["candidates"][0]["content"]["parts"][0]["text"]
@@ -172,7 +188,7 @@ def validate_story(story: dict) -> None:
 
     words = len(re.findall(r"\b[\w’'-]+\b", " ".join(spoken)))
     if words < 1100:
-        raise ValueError(f"Story is too short: {words} spoken words; need at least 1,250.")
+        raise ValueError(f"Story is too short: {words} spoken words; need at least 1,100.")
     story["estimated_spoken_words"] = words
 
 
