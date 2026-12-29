@@ -1,0 +1,38 @@
+name: BrambleBop Story Draft
+
+on:
+  workflow_dispatch:
+    inputs:
+      theme:
+        description: "Optional story idea or theme"
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  create-story:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Generate and validate original story
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          STORY_THEME: ${{ inputs.theme }}
+        run: |
+          python automation/generate_story.py --channel cartoon --theme "$STORY_THEME" --output output/bramblebop-story.json
+
+      - name: Save story draft
+        uses: actions/upload-artifact@v4
+        with:
+          name: bramblebop-story-draft
+          path: output/bramblebop-story.json
+          retention-days: 7
