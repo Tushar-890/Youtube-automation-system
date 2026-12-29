@@ -131,7 +131,7 @@ def spoken_word_count(story: dict) -> int:
         for line in scene.get("dialogue", []) if isinstance(scene, dict) else []:
             if isinstance(line, dict) and isinstance(line.get("text"), str):
                 dialogue.append(line["text"])
-    return len(re.findall(r"\\b[\\w’'-]+\\b", " ".join(dialogue)))
+    return len(re.findall(r"\b[\w’'-]+\b", " ".join(dialogue)))
 
 
 def validate_story(story: dict) -> None:
