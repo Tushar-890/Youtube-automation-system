@@ -116,20 +116,47 @@ def draw_scene(path, story, scene, i, total):
     rr(d,(38,30,1242,105),22,(255,255,255), (255,255,255),2)
     d.text((65,48),title[:42],font=get_font(30,True),fill=(55,65,120))
     d.text((1110,48),f"{i}/{total}",font=get_font(24,True),fill=(55,65,120))
-    # three characters are always visible; different placement, scale and expressions
+    # Give the current speaker visual priority and vary the staging from scene to scene.
     desc=str(scene.get("visual_description",""))
-    low=desc.lower()
-    mood="surprised" if any(k in desc for k in ["अचानक","चौंक","डर","गिर"]) else "happy"
-    poses=[(260,590,0.92),(640,590,0.92),(1010,590,0.92)]
-    for idx,(name,x,y,s) in enumerate([("Golu",*poses[0]),("Chiku",*poses[1]),("Mili",*poses[2])]):
-        character(d,name,x,y,s,mood if idx==1 else "happy",i%3)
-    # speech bubble with one short, readable Hindi line
     lines=scene.get("dialogue",[])
-    first=next((str(a.get("text","")) for a in lines if a.get("speaker") in ("Golu","Chiku","Mili")), str(lines[0].get("text","")) if lines else "")
+    first_line=next((a for a in lines if str(a.get("text","")).strip()), {})
+    speaker=str(first_line.get("speaker","Narrator"))
+    first=str(first_line.get("text","")).strip()
+    mood="surprised" if any(k in desc for k in ["अचानक","चौंक","डर","गिर","हैरान"]) else ("sad" if any(k in desc for k in ["उदास","रो","दुखी"]) else "happy")
+    names=["Golu","Chiku","Mili"]
+    base_positions={"Golu":(260,590),"Chiku":(640,590),"Mili":(1010,590)}
+    # Cycle the stage layout so the composition is not identical in every scene.
+    if i % 3 == 2:
+        base_positions={"Golu":(230,590),"Chiku":(650,590),"Mili":(1040,590)}
+    elif i % 3 == 0:
+        base_positions={"Golu":(300,590),"Chiku":(680,590),"Mili":(1030,590)}
+    for idx,name in enumerate(names):
+        x,y=base_positions[name]
+        active=(name==speaker)
+        scale=1.08 if active else 0.80
+        if active:
+            # Soft stage spotlight and little action sparkles behind the speaking character.
+            d.ellipse((x-145,y-465,x+145,y+22),fill=(255,245,190))
+            for sx,sy in [(x-125,y-380),(x+125,y-330),(x+105,y-455)]:
+                d.line((sx-10,sy,sx+10,sy),fill=(255,170,45),width=5)
+                d.line((sx,sy-10,sx,sy+10),fill=(255,170,45),width=5)
+        character(d,name,x,y,scale,mood if active else "happy",(i+idx)%4)
+        # Name tags make the recurring cast easy to learn.
+        tag_colour={"Golu":(0,145,170),"Chiku":(115,75,185),"Mili":(65,155,100)}[name]
+        tag_y=y-485 if name=="Mili" else y-405
+        rr(d,(x-68,tag_y,x+68,tag_y+38),14,tag_colour)
+        d.text((x-54,tag_y+5),name,font=ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",19),fill=(255,255,255))
+        if active:
+            d.ellipse((x+48,tag_y-8,x+75,tag_y+19),fill=(255,90,80),outline=(255,255,255),width=3)
+            d.text((x+54,tag_y-7),"•",font=get_font(20,True),fill=(255,255,255))
+    # A named, colour-coded dialogue card identifies exactly who is speaking.
     if first:
-        shown=first[:92] + ("…" if len(first)>92 else "")
-        rr(d,(95,125,1185,235),28,(255,255,255),(70,90,145),4)
-        d.text((125,150),shown,font=get_font(27,True),fill=(45,55,95))
+        shown=first[:68] + ("…" if len(first)>68 else "")
+        bubble_colour={"Golu":(0,145,170),"Chiku":(115,75,185),"Mili":(65,155,100)}.get(speaker,(70,90,145))
+        rr(d,(95,125,1185,235),28,(255,255,255),bubble_colour,5)
+        rr(d,(112,139,310,181),16,bubble_colour)
+        d.text((132,145),speaker,font=ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",22),fill=(255,255,255))
+        d.text((130,188),shown,font=get_font(25,True),fill=(45,55,95))
     # title ribbon and story action caption
     rr(d,(70,625,1210,700),22,(255,255,255),(255,160,50),3)
     cap=desc[:95] + ("…" if len(desc)>95 else "")
@@ -184,7 +211,7 @@ def main():
             audio=td/f"scene_{i:02d}.mp3"; run(["ffmpeg","-y","-f","concat","-safe","0","-i",str(listfile),"-c","copy",str(audio)])
             clip=td/f"scene_{i:02d}.mp4"
             # Slow, gentle camera drift; scenes remain on screen for the full spoken dialogue.
-            vf="scale=1408:792,zoompan=z='min(zoom+0.00018,1.025)':d=1:s=1280x720:fps=24,format=yuv420p"
+            vf="scale=1408:792,zoompan=z='1.015+0.018*sin(on/95)':x='iw/2-(iw/zoom/2)+14*sin(on/130)':y='ih/2-(ih/zoom/2)+10*cos(on/115)':d=1:s=1280x720:fps=24,format=yuv420p"
             run(["ffmpeg","-y","-loop","1","-i",str(image),"-i",str(audio),"-vf",vf,"-c:v","libx264","-preset","veryfast","-tune","stillimage","-c:a","aac","-b:a","160k","-shortest","-movflags","+faststart",str(clip)])
             clips.append(clip); print(f"Rendered colourful character scene {i}/{len(scenes)}",flush=True)
         concat=td/"concat.txt"; concat.write_text("".join(f"file '{p.as_posix()}'\n" for p in clips),encoding="utf-8")
