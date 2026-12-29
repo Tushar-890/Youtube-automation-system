@@ -109,59 +109,56 @@ def character(d, kind, x, y, scale=1.0, mood="happy", pose=0):
         if mood=="surprised": d.ellipse(b((x-12*s,y-245*s,x+12*s,y-210*s)),fill=(90,35,35))
         else: d.arc(b((x-25*s,y-255*s,x+25*s,y-215*s)),5,175,fill=(90,35,35),width=max(2,int(4*s)))
 
-def draw_scene(path, story, scene, i, total):
+def draw_scene(path, story, scene, i, total, dialogue_line=None):
     base=BG[(i-1)%len(BG)]
     img=Image.new("RGB",(W,H),base); d=ImageDraw.Draw(img)
-    # layered sunny landscape
+    # Layered sunny landscape with a little variation from scene to scene.
     d.ellipse((-180,370,520,920),fill=(105,205,120)); d.ellipse((380,340,1100,900),fill=(82,190,116))
     d.rectangle((0,530,W,H),fill=(255,220,145))
     d.ellipse((1010,45,1170,205),fill=(255,230,80))
     for cx,cy in [(130,110),(360,80),(760,135),(1080,270)]:
         d.ellipse((cx-65,cy-28,cx+65,cy+28),fill=(255,255,255))
         d.ellipse((cx-35,cy-52,cx+35,cy+30),fill=(255,255,255))
-    # small colourful scenery / flowers
     for x in range(35,1240,115):
         d.line((x,560,x,610),fill=(55,145,65),width=5)
         d.ellipse((x-12,548,x+2,562),fill=(255,90,125)); d.ellipse((x+2,548,x+16,562),fill=(255,190,60))
-    # action phrase and scene setting
     title=str(scene.get("location","मज़ेदार जगह"))
-    rr(d,(38,30,1242,105),22,(255,255,255), (255,255,255),2)
+    rr(d,(38,30,1242,105),22,(255,255,255),(255,255,255),2)
     d.text((65,48),title[:42],font=get_font(30,True),fill=(55,65,120))
     d.text((1110,48),f"{i}/{total}",font=get_font(24,True),fill=(55,65,120))
-    # Give the current speaker visual priority and vary the staging from scene to scene.
+
     desc=str(scene.get("visual_description",""))
     lines=scene.get("dialogue",[])
-    first_line=next((a for a in lines if str(a.get("text","")).strip()), {})
-    speaker=normalise_speaker(first_line.get("speaker","Narrator"))
-    first=str(first_line.get("text","")).strip()
+    current=dialogue_line or next((a for a in lines if str(a.get("text","")).strip()), {})
+    speaker=normalise_speaker(current.get("speaker","Narrator"))
+    spoken=str(current.get("text","")).strip()
     mood="surprised" if any(k in desc for k in ["अचानक","चौंक","डर","गिर","हैरान"]) else ("sad" if any(k in desc for k in ["उदास","रो","दुखी"]) else "happy")
     names=["Golu","Chiku","Mili"]
-    base_positions={"Golu":(260,590),"Chiku":(640,590),"Mili":(1010,590)}
-    # Cycle the stage layout so the composition is not identical in every scene.
-    if i % 3 == 2:
-        base_positions={"Golu":(230,590),"Chiku":(650,590),"Mili":(1040,590)}
-    elif i % 3 == 0:
-        base_positions={"Golu":(300,590),"Chiku":(680,590),"Mili":(1030,590)}
+    positions={"Golu":(260,590),"Chiku":(640,590),"Mili":(1010,590)}
+    if i%3==2:
+        positions={"Golu":(230,590),"Chiku":(650,590),"Mili":(1040,590)}
+    elif i%3==0:
+        positions={"Golu":(300,590),"Chiku":(680,590),"Mili":(1030,590)}
     for idx,name in enumerate(names):
-        x,y=base_positions[name]
+        x,y=positions[name]
         active=(name==speaker)
-        scale=1.08 if active else 0.80
+        scale=1.10 if active else 0.78
         if active:
-            # Soft stage spotlight and little action sparkles behind the speaking character.
-            d.ellipse((x-145,y-465,x+145,y+22),fill=(255,245,190))
+            d.ellipse((x-150,y-465,x+150,y+22),fill=(255,245,190))
             for sx,sy in [(x-125,y-380),(x+125,y-330),(x+105,y-455)]:
                 d.line((sx-10,sy,sx+10,sy),fill=(255,170,45),width=5)
                 d.line((sx,sy-10,sx,sy+10),fill=(255,170,45),width=5)
         character(d,name,x,y,scale,mood if active else "happy",(i+idx)%4)
-    # A named, colour-coded dialogue card identifies exactly who is speaking.
-    if first:
-        shown=first[:68] + ("…" if len(first)>68 else "")
+
+    # Each spoken line gets its own matching speaker label and visual focus.
+    if spoken:
+        shown=spoken[:68] + ("…" if len(spoken)>68 else "")
         bubble_colour={"Golu":(0,145,170),"Chiku":(115,75,185),"Mili":(65,155,100)}.get(speaker,(70,90,145))
         rr(d,(95,125,1185,235),28,(255,255,255),bubble_colour,5)
         rr(d,(112,139,310,181),16,bubble_colour)
-        d.text((132,145),speaker,font=ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",22),fill=(255,255,255))
+        label={"Golu":"गोलू","Chiku":"चिकू","Mili":"मिली","Narrator":"कथावाचक"}.get(speaker,speaker)
+        d.text((132,145),label,font=get_font(22,True),fill=(255,255,255))
         d.text((130,188),shown,font=get_font(25,True),fill=(45,55,95))
-    # title ribbon and story action caption
     rr(d,(70,625,1210,700),22,(255,255,255),(255,160,50),3)
     cap=desc[:95] + ("…" if len(desc)>95 else "")
     d.text((95,642),cap,font=get_font(22,True),fill=(55,65,100))
@@ -200,26 +197,27 @@ def main():
     with tempfile.TemporaryDirectory() as tmp:
         td=Path(tmp); clips=[]
         for i,scene in enumerate(scenes,1):
-            image=td/f"scene_{i:02d}.png"; draw_scene(image,story,scene,i,len(scenes))
-            audio_parts=[]
-            for j,line in enumerate(scene.get("dialogue",[])):
+            dialogue=scene.get("dialogue",[])
+            rendered_lines=0
+            for j,line in enumerate(dialogue):
                 spoken=str(line.get("text","")).strip()
                 if not spoken: continue
                 speaker=normalise_speaker(line.get("speaker","Narrator"))
                 voice=VOICES.get(speaker,"hi-IN-MadhurNeural")
-                part=td/f"s{i:02d}_{j:03d}.mp3"
-                asyncio.run(speak_line(spoken,part,voice)); audio_parts.append(part)
-            if not audio_parts: raise SystemExit(f"Scene {i} has no dialogue.")
-            listfile=td/f"audio_{i:02d}.txt"
-            listfile.write_text("".join(f"file '{p.as_posix()}'\n" for p in audio_parts),encoding="utf-8")
-            audio=td/f"scene_{i:02d}.mp3"; run(["ffmpeg","-y","-f","concat","-safe","0","-i",str(listfile),"-c","copy",str(audio)])
-            clip=td/f"scene_{i:02d}.mp4"
-            # Slow, gentle camera drift; scenes remain on screen for the full spoken dialogue.
-            vf="scale=1408:792,zoompan=z='1.018+0.020*sin(on/95)':x='iw/2-(iw/zoom/2)+22*sin(on/130)':y='ih/2-(ih/zoom/2)+16*cos(on/115)':d=1:s=1280x720:fps=24,format=yuv420p"
-            run(["ffmpeg","-y","-loop","1","-i",str(image),"-i",str(audio),"-vf",vf,"-c:v","libx264","-preset","veryfast","-tune","stillimage","-c:a","aac","-b:a","160k","-shortest","-movflags","+faststart",str(clip)])
-            clips.append(clip); print(f"Rendered colourful character scene {i}/{len(scenes)}",flush=True)
-        concat=td/"concat.txt"; concat.write_text("".join(f"file '{p.as_posix()}'\n" for p in clips),encoding="utf-8")
+                image=td/f"scene_{i:02d}_line_{j:02d}.png"
+                draw_scene(image,story,scene,i,len(scenes),dialogue_line=line)
+                audio=td/f"scene_{i:02d}_line_{j:02d}.mp3"
+                asyncio.run(speak_line(spoken,audio,voice))
+                clip=td/f"scene_{i:02d}_line_{j:02d}.mp4"
+                # Slow, gently drifting camera; the active character changes with every line.
+                vf="scale=1408:792,zoompan=z='1.018+0.020*sin(on/95)':x='iw/2-(iw/zoom/2)+22*sin(on/130)':y='ih/2-(ih/zoom/2)+16*cos(on/115)':d=1:s=1280x720:fps=24,format=yuv420p"
+                run(["ffmpeg","-y","-loop","1","-i",str(image),"-i",str(audio),"-vf",vf,"-c:v","libx264","-preset","veryfast","-tune","stillimage","-c:a","aac","-b:a","160k","-shortest","-movflags","+faststart",str(clip)])
+                clips.append(clip); rendered_lines+=1
+            if not rendered_lines:
+                raise SystemExit(f"Scene {i} has no dialogue.")
+            print(f"Rendered scene {i}/{len(scenes)} with {rendered_lines} speaker-focused shots",flush=True)
+        concat=td/"concat.txt"; concat.write_text("".join(f"file '{p.as_posix()}'\\n" for p in clips),encoding="utf-8")
         run(["ffmpeg","-y","-f","concat","-safe","0","-i",str(concat),"-c","copy","-movflags","+faststart",str(out)])
-    print(f"VIDEO_CREATED={out}"); print(f"SCENES_RENDERED={len(scenes)}")
+    print(f"VIDEO_CREATED={out}"); print(f"SCENES_RENDERED={len(scenes)}"); print(f"SPEAKER_SHOTS={len(clips)}")
 
 if __name__=="__main__": main()
