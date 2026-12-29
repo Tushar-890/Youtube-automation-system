@@ -45,13 +45,13 @@ request = youtube.videos().insert(
     part="snippet,status",
     body={
         "snippet": {
-            "title": "BrambleBop - Private Upload Test",
-            "description": "Technical upload test for BrambleBop.",
+            "title": "BrambleBop | Quality Test Episode",
+            "description": "Private quality-test upload for BrambleBop. This video is not public.",
             "categoryId": "1"
         },
         "status": {
             "privacyStatus": "private",
-            "selfDeclaredMadeForKids": False
+            "selfDeclaredMadeForKids": True
         }
     },
     media_body=MediaFileUpload(
