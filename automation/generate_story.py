@@ -1,0 +1,137 @@
+"""Generate a structured BrambleBop episode draft with the Gemini API.
+
+This creates a screenplay JSON only. It does not generate artwork or a finished video.
+Set GEMINI_API_KEY in the environment; never commit the key.
+"""
+import argparse
+import json
+import os
+import re
+import sys
+import urllib.error
+import urllib.request
+from pathlib import Path
+
+MODEL = os.getenv("GEMINI_MODEL", "gemini-2.5-flash")
+API_ROOT = "https://generativelanguage.googleapis.com/v1beta/models"
+
+
+def request_story(channel: str, theme: str) -> dict:
+    key = os.environ.get("GEMINI_API_KEY")
+    if not key:
+        raise RuntimeError("GEMINI_API_KEY is missing. Add it as a GitHub Actions secret.")
+
+    if channel != "cartoon":
+        raise RuntimeError("This first story generator is intentionally scoped to BrambleBop only.")
+
+    prompt = f"""
+Create an original, family-friendly cartoon story for the YouTube channel BrambleBop.
+Theme seed: {theme or "invent a fresh, emotionally engaging premise"}.
+Target spoken runtime: 10 to 12 minutes, approximately 1,300 to 1,600 spoken words.
+Write in natural, lively English. Make it genuinely entertaining, with a strong opening hook,
+clear character motivations, escalating complications, visual comedy, emotional payoff, and
+a satisfying ending. Do not imitate existing films, shows, books, creators, or copyrighted
+characters. Avoid generic moral-of-the-story narration.
+
+Return ONLY valid JSON with this exact structure:
+{{
+  "title": "short clickable title",
+  "logline": "one sentence",
+  "audience": "general family audience",
+  "estimated_spoken_words": 1400,
+  "characters": [
+    {{"name":"...", "visual_description":"distinctive original cartoon design"}}
+  ],
+  "scenes": [
+    {{
+      "scene_number": 1,
+      "location": "...",
+      "time_of_day": "...",
+      "visual_description": "specific visual action that can be illustrated",
+      "dialogue": [
+        {{"speaker":"Narrator or character name", "text":"spoken line"}}
+      ],
+      "sound_cues": ["..."],
+      "duration_seconds": 45
+    }}
+  ],
+  "ending_message": "brief takeaway shown through the story, not preached"
+}}
+Create 12 to 18 scenes. Dialogue must carry the story. Every scene must contain meaningful
+visual action and dialogue. Ensure total spoken dialogue is at least 1,250 words.
+"""
+
+    url = f"{API_ROOT}/{MODEL}:generateContent?key={key}"
+    body = {
+        "contents": [{"parts": [{"text": prompt}]}],
+        "generationConfig": {"temperature": 0.85, "responseMimeType": "application/json"}
+    }
+    req = urllib.request.Request(
+        url, data=json.dumps(body).encode("utf-8"),
+        headers={"Content-Type": "application/json"}, method="POST"
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=180) as response:
+            payload = json.loads(response.read().decode("utf-8"))
+    except urllib.error.HTTPError as exc:
+        detail = exc.read().decode("utf-8", errors="replace")[:1200]
+        raise RuntimeError(f"Gemini API returned HTTP {exc.code}: {detail}") from exc
+    except urllib.error.URLError as exc:
+        raise RuntimeError(f"Could not reach Gemini API: {exc}") from exc
+
+    try:
+        raw = payload["candidates"][0]["content"]["parts"][0]["text"]
+        story = json.loads(raw)
+    except (KeyError, IndexError, TypeError, json.JSONDecodeError) as exc:
+        raise RuntimeError("Gemini did not return the required JSON story structure.") from exc
+
+    validate_story(story)
+    return story
+
+
+def validate_story(story: dict) -> None:
+    required = ("title", "logline", "characters", "scenes")
+    missing = [key for key in required if not story.get(key)]
+    if missing:
+        raise ValueError(f"Story is missing required fields: {', '.join(missing)}")
+    if not isinstance(story["scenes"], list) or not 12 <= len(story["scenes"]) <= 18:
+        raise ValueError("Story must contain between 12 and 18 scenes.")
+
+    spoken = []
+    for index, scene in enumerate(story["scenes"], 1):
+        if not scene.get("location") or not scene.get("visual_description"):
+            raise ValueError(f"Scene {index} needs a location and visual_description.")
+        if not isinstance(scene.get("dialogue"), list) or not scene["dialogue"]:
+            raise ValueError(f"Scene {index} needs dialogue.")
+        for line in scene["dialogue"]:
+            if not line.get("speaker") or not line.get("text"):
+                raise ValueError(f"Scene {index} contains an incomplete dialogue line.")
+            spoken.append(line["text"])
+
+    words = len(re.findall(r"\b[\w’'-]+\b", " ".join(spoken)))
+    if words < 1250:
+        raise ValueError(f"Story is too short: {words} spoken words; need at least 1,250.")
+    story["estimated_spoken_words"] = words
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--channel", choices=["cartoon"], default="cartoon")
+    parser.add_argument("--theme", default="")
+    parser.add_argument("--output", required=True)
+    args = parser.parse_args()
+
+    story = request_story(args.channel, args.theme)
+    output = Path(args.output)
+    output.parent.mkdir(parents=True, exist_ok=True)
+    output.write_text(json.dumps(story, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    print(f"Validated story draft: {output} ({story['estimated_spoken_words']} spoken words)")
+    return 0
+
+
+if __name__ == "__main__":
+    try:
+        raise SystemExit(main())
+    except Exception as exc:
+        print(f"STORY GENERATION FAILED: {exc}", file=sys.stderr)
+        raise SystemExit(1)
