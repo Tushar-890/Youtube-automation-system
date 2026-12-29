@@ -141,14 +141,6 @@ def draw_scene(path, story, scene, i, total):
                 d.line((sx-10,sy,sx+10,sy),fill=(255,170,45),width=5)
                 d.line((sx,sy-10,sx,sy+10),fill=(255,170,45),width=5)
         character(d,name,x,y,scale,mood if active else "happy",(i+idx)%4)
-        # Name tags make the recurring cast easy to learn.
-        tag_colour={"Golu":(0,145,170),"Chiku":(115,75,185),"Mili":(65,155,100)}[name]
-        tag_y=y-485 if name=="Mili" else y-405
-        rr(d,(x-68,tag_y,x+68,tag_y+38),14,tag_colour)
-        d.text((x-54,tag_y+5),name,font=ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",19),fill=(255,255,255))
-        if active:
-            d.ellipse((x+48,tag_y-8,x+75,tag_y+19),fill=(255,90,80),outline=(255,255,255),width=3)
-            d.text((x+54,tag_y-7),"•",font=get_font(20,True),fill=(255,255,255))
     # A named, colour-coded dialogue card identifies exactly who is speaking.
     if first:
         shown=first[:68] + ("…" if len(first)>68 else "")
