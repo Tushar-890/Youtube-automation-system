@@ -203,7 +203,7 @@ def main():
             audio=td/f"scene_{i:02d}.mp3"; run(["ffmpeg","-y","-f","concat","-safe","0","-i",str(listfile),"-c","copy",str(audio)])
             clip=td/f"scene_{i:02d}.mp4"
             # Slow, gentle camera drift; scenes remain on screen for the full spoken dialogue.
-            vf="scale=1408:792,zoompan=z='1.015+0.018*sin(on/95)':x='iw/2-(iw/zoom/2)+14*sin(on/130)':y='ih/2-(ih/zoom/2)+10*cos(on/115)':d=1:s=1280x720:fps=24,format=yuv420p"
+            vf="scale=1408:792,zoompan=z='1.018+0.020*sin(on/95)':x='iw/2-(iw/zoom/2)+22*sin(on/130)':y='ih/2-(ih/zoom/2)+16*cos(on/115)':d=1:s=1280x720:fps=24,format=yuv420p"
             run(["ffmpeg","-y","-loop","1","-i",str(image),"-i",str(audio),"-vf",vf,"-c:v","libx264","-preset","veryfast","-tune","stillimage","-c:a","aac","-b:a","160k","-shortest","-movflags","+faststart",str(clip)])
             clips.append(clip); print(f"Rendered colourful character scene {i}/{len(scenes)}",flush=True)
         concat=td/"concat.txt"; concat.write_text("".join(f"file '{p.as_posix()}'\n" for p in clips),encoding="utf-8")
