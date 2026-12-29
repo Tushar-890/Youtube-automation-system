@@ -8,6 +8,7 @@ import json
 import os
 import re
 import sys
+import time
 import urllib.error
 import urllib.request
 from pathlib import Path
@@ -110,15 +111,31 @@ CURRENT STORY JSON:
             url, data=json.dumps(expand_body).encode("utf-8"),
             headers={"Content-Type": "application/json"}, method="POST"
         )
-        try:
-            with urllib.request.urlopen(expand_req, timeout=180) as response:
-                expanded_payload = json.loads(response.read().decode("utf-8"))
-            expanded_raw = expanded_payload["candidates"][0]["content"]["parts"][0]["text"]
-            expanded_story = json.loads(expanded_raw)
-        except (urllib.error.HTTPError, urllib.error.URLError) as exc:
-            raise RuntimeError(f"Gemini expansion request failed: {exc}") from exc
-        except (KeyError, IndexError, TypeError, json.JSONDecodeError) as exc:
-            raise RuntimeError("Gemini could not return a complete expanded JSON story.") from exc
+        expanded_story = None
+        last_error = None
+        for retry in range(4):
+            try:
+                with urllib.request.urlopen(expand_req, timeout=180) as response:
+                    expanded_payload = json.loads(response.read().decode("utf-8"))
+                expanded_raw = expanded_payload["candidates"][0]["content"]["parts"][0]["text"]
+                expanded_story = json.loads(expanded_raw)
+                break
+            except urllib.error.HTTPError as exc:
+                detail = exc.read().decode("utf-8", errors="replace")[:500]
+                last_error = RuntimeError(f"HTTP {exc.code}: {detail}")
+                if exc.code not in (429, 500, 502, 503, 504) or retry == 3:
+                    raise RuntimeError(f"Gemini expansion request failed: {last_error}") from exc
+            except urllib.error.URLError as exc:
+                last_error = exc
+                if retry == 3:
+                    raise RuntimeError(f"Gemini expansion request failed after retries: {exc}") from exc
+            except (KeyError, IndexError, TypeError, json.JSONDecodeError) as exc:
+                raise RuntimeError("Gemini could not return a complete expanded JSON story.") from exc
+            delay = 5 * (2 ** retry)
+            print(f"Gemini expansion temporarily unavailable; retrying in {delay}s ({retry + 1}/4)...", flush=True)
+            time.sleep(delay)
+        if expanded_story is None:
+            raise RuntimeError(f"Gemini expansion failed after retries: {last_error}")
         story = expanded_story
 
     validate_story(story)
