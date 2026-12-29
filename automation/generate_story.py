@@ -85,8 +85,53 @@ visual action and dialogue. Ensure total spoken dialogue is 1,500 to 1,700 words
     except (KeyError, IndexError, TypeError, json.JSONDecodeError) as exc:
         raise RuntimeError("Gemini did not return the required JSON story structure.") from exc
 
+    # A first draft can be slightly short even with a generous token budget.
+    # Expand it in-place rather than failing and making the user rerun the workflow.
+    for attempt in range(2):
+        words = spoken_word_count(story)
+        if words >= 1250:
+            break
+        expand_prompt = f"""
+The following BrambleBop episode draft is structurally complete but has only {words} spoken words.
+Expand the existing episode to 1,500-1,700 spoken words. Preserve its title, premise, characters,
+scene order, and ending. Add natural, entertaining dialogue to the existing scenes; deepen reactions,
+comic timing, and character interaction. Do not add filler, repeat lines, or change the story's meaning.
+Return the COMPLETE revised story as valid JSON using exactly the same schema and all existing fields.
+Do not include markdown fences or commentary.
+
+CURRENT STORY JSON:
+{json.dumps(story, ensure_ascii=False)}
+"""
+        expand_body = {
+            "contents": [{"parts": [{"text": expand_prompt}]}],
+            "generationConfig": {"temperature": 0.75, "responseMimeType": "application/json", "maxOutputTokens": 8192}
+        }
+        expand_req = urllib.request.Request(
+            url, data=json.dumps(expand_body).encode("utf-8"),
+            headers={"Content-Type": "application/json"}, method="POST"
+        )
+        try:
+            with urllib.request.urlopen(expand_req, timeout=180) as response:
+                expanded_payload = json.loads(response.read().decode("utf-8"))
+            expanded_raw = expanded_payload["candidates"][0]["content"]["parts"][0]["text"]
+            expanded_story = json.loads(expanded_raw)
+        except (urllib.error.HTTPError, urllib.error.URLError) as exc:
+            raise RuntimeError(f"Gemini expansion request failed: {exc}") from exc
+        except (KeyError, IndexError, TypeError, json.JSONDecodeError) as exc:
+            raise RuntimeError("Gemini could not return a complete expanded JSON story.") from exc
+        story = expanded_story
+
     validate_story(story)
     return story
+
+
+def spoken_word_count(story: dict) -> int:
+    dialogue = []
+    for scene in story.get("scenes", []):
+        for line in scene.get("dialogue", []) if isinstance(scene, dict) else []:
+            if isinstance(line, dict) and isinstance(line.get("text"), str):
+                dialogue.append(line["text"])
+    return len(re.findall(r"\\b[\\w’'-]+\\b", " ".join(dialogue)))
 
 
 def validate_story(story: dict) -> None:
