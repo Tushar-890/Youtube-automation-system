@@ -81,8 +81,8 @@ def main():
     output_path = os.environ.get("GITHUB_OUTPUT")
     if output_path:
         with open(output_path, "a", encoding="utf-8") as output:
-            output.write("video_id=" + video_id + "\\n")
-            output.write("video_url=" + video_url + "\\n")
+            output.write("video_id=" + video_id + chr(10))
+            output.write("video_url=" + video_url + chr(10))
 
 if __name__ == "__main__":
     main()
