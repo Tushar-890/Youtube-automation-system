@@ -137,7 +137,26 @@ def draw_scene(path, story, scene, i, total):
     img.save(path)
 
 async def speak_line(text,path,voice):
-    await edge_tts.Communicate(text,voice,rate="-8%").save(str(path))
+    # Edge TTS can close cloud-runner connections intermittently. Retry with
+    # backoff, then try the other supported Hindi voice before failing closed.
+    candidates = [voice]
+    for fallback in ("hi-IN-MadhurNeural", "hi-IN-SwaraNeural"):
+        if fallback not in candidates:
+            candidates.append(fallback)
+    last_error = None
+    for candidate in candidates:
+        for attempt, delay in enumerate((2, 5, 10, 20), 1):
+            try:
+                await edge_tts.Communicate(text, candidate, rate="-8%").save(str(path))
+                if path.exists() and path.stat().st_size > 1000:
+                    return
+                raise RuntimeError("Hindi TTS returned an empty or incomplete audio file")
+            except Exception as exc:
+                last_error = exc
+                if attempt < 4:
+                    print(f"Hindi TTS temporary failure for {candidate}; retry {attempt}/4 in {delay}s: {exc}", flush=True)
+                    await asyncio.sleep(delay)
+    raise RuntimeError(f"Hindi TTS failed after retries and fallback voices: {last_error}")
 
 def run(cmd):
     subprocess.run(cmd,check=True,stdout=subprocess.DEVNULL,stderr=subprocess.PIPE)
