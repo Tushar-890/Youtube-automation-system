@@ -9,12 +9,14 @@ on:
         type: string
   push:
     paths:
-      - "automation/render_story_video.py"
-      - "automation/generate_story.py"
       - ".github/workflows/private-upload-test.yml"
 
 permissions:
   contents: read
+
+concurrency:
+  group: bramblebop-private-quality-test
+  cancel-in-progress: true
 
 jobs:
   build-and-upload:
