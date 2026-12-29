@@ -1,136 +1,175 @@
-"""Render a generated BrambleBop story as a narrated motion-comic episode.
+"""Render BrambleBop as a colourful Hindi character-cartoon episode.
 
-This is a first production renderer: illustrated scene cards, gentle camera motion,
-scene-specific TTS, and subtitles. It is not full character animation.
+Uses recurring illustrated animal characters, colourful environments, scene-specific
+poses and expressions, Hindi dialogue narration, and slow readable camera movement.
+This is limited 2D character animation, not frame-by-frame studio animation.
 """
-import argparse
-import asyncio
-import json
-import re
-import subprocess
-import tempfile
+import argparse, asyncio, json, math, re, subprocess, tempfile
 from pathlib import Path
-
-from PIL import Image, ImageDraw, ImageFont, ImageFilter
+from PIL import Image, ImageDraw, ImageFont
 import edge_tts
 
 W, H = 1280, 720
-PALETTES = [
-    ((20, 34, 57), (61, 91, 120), (255, 196, 120)),
-    ((42, 34, 65), (104, 76, 121), (255, 211, 145)),
-    ((25, 53, 55), (66, 112, 96), (255, 220, 143)),
-    ((57, 39, 45), (130, 79, 75), (255, 205, 132)),
-]
+BG = [(104,205,255),(255,190,112),(141,220,164),(186,164,255),(255,151,174)]
+VOICES = {"Narrator":"hi-IN-MadhurNeural","Golu":"hi-IN-MadhurNeural","Chiku":"hi-IN-SwaraNeural","Mili":"hi-IN-SwaraNeural"}
 
-def font(size, bold=False):
-    candidates = [
-        "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf" if bold else "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
-        "/usr/share/fonts/truetype/liberation2/LiberationSans-Bold.ttf" if bold else "/usr/share/fonts/truetype/liberation2/LiberationSans-Regular.ttf",
+def get_font(size, bold=False):
+    paths = [
+      "/usr/share/fonts/truetype/noto/NotoSansDevanagari-Bold.ttf" if bold else "/usr/share/fonts/truetype/noto/NotoSansDevanagari-Regular.ttf",
+      "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf" if bold else "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"
     ]
-    for p in candidates:
-        if Path(p).exists():
-            return ImageFont.truetype(p, size)
+    for p in paths:
+        if Path(p).exists(): return ImageFont.truetype(p,size)
     return ImageFont.load_default()
 
-def wrap(draw, text, fnt, max_width):
-    lines, line = [], ""
-    for word in re.sub(r"\s+", " ", text).split():
-        test = f"{line} {word}".strip()
-        if draw.textbbox((0, 0), test, font=fnt)[2] <= max_width or not line:
-            line = test
-        else:
-            lines.append(line)
-            line = word
-    if line:
-        lines.append(line)
-    return lines
+def rr(d, box, radius, fill, outline=None, width=1):
+    d.rounded_rectangle(box, radius=radius, fill=fill, outline=outline, width=width)
 
-def scene_art(path, title, scene, index, total):
-    top, bottom, accent = PALETTES[(index - 1) % len(PALETTES)]
-    img = Image.new("RGB", (W, H))
-    px = img.load()
-    for y in range(H):
-        t = y / H
-        c = tuple(int(top[k] * (1-t) + bottom[k] * t) for k in range(3))
-        for x in range(W):
-            px[x, y] = c
-    d = ImageDraw.Draw(img, "RGBA")
-    # Soft atmospheric shapes and a distinctive foreground silhouette.
-    d.ellipse((850, 70, 1110, 330), fill=(*accent, 65))
-    d.ellipse((900, 110, 1060, 270), fill=(*accent, 95))
-    d.polygon([(0, 520), (210, 390), (390, 540), (610, 360), (850, 540), (1050, 400), (1280, 520), (1280,720),(0,720)], fill=(12, 20, 35, 145))
-    d.rectangle((0, 570, W, H), fill=(10, 18, 31, 155))
-    for x, y, r in [(150,150,7),(340,230,4),(690,130,5),(1160,330,6),(1020,80,4)]:
-        d.ellipse((x-r,y-r,x+r,y+r), fill=(255,255,255,145))
-    # Location is prominent to help viewers track scene changes.
-    location = str(scene.get("location", "A new place")).upper()
-    d.rounded_rectangle((58, 48, 610, 105), radius=18, fill=(8, 14, 26, 145), outline=(*accent, 190), width=2)
-    d.text((82, 62), location[:54], font=font(24, True), fill=(255,255,255,245))
-    # Story title and scene marker.
-    d.text((62, 135), title[:58], font=font(35, True), fill=(*accent, 255), stroke_width=1, stroke_fill=(0,0,0,90))
-    d.text((1120, 65), f"{index:02d} / {total:02d}", font=font(22, True), fill=(255,255,255,220))
-    desc = str(scene.get("visual_description", ""))
-    panel = (58, 430, 1222, 660)
-    d.rounded_rectangle(panel, radius=28, fill=(5, 12, 24, 205), outline=(255,255,255,55), width=2)
-    lines = wrap(d, desc, font(25), 1080)[:4]
-    y = 458
-    for line in lines:
-        d.text((88, y), line, font=font(25), fill=(247,248,250,255))
-        y += 39
-    dialogue = scene.get("dialogue", [])
-    preview = "  •  ".join(f"{x.get('speaker','')}: {x.get('text','')}" for x in dialogue[:2])
-    if preview:
-        small = wrap(d, preview, font(17), 1080)[:2]
-        y = 365
-        for line in small:
-            d.text((70, y), line, font=font(17), fill=(255,255,255,225))
-            y += 24
-    img = img.filter(ImageFilter.GaussianBlur(0.25))
-    img.save(path, quality=92)
+def character(d, kind, x, y, scale=1.0, mood="happy", pose=0):
+    # Coordinates are the centre-bottom of a friendly, front/three-quarter facing character.
+    s=scale
+    def b(a): return tuple(int(v) for v in a)
+    if kind=="Golu":
+        fur=(239,166,45); muzzle=(255,220,174); shirt=(0,165,190); shorts=(45,94,170)
+        # legs and shoes
+        rr(d,b((x-43*s,y-70*s,x-8*s,y+2*s)),12*s,shorts); rr(d,b((x+8*s,y-70*s,x+43*s,y+2*s)),12*s,shorts)
+        d.ellipse(b((x-55*s,y-13*s,x-2*s,y+17*s)),fill=(255,255,255),outline=(30,60,90),width=max(2,int(3*s)))
+        d.ellipse(b((x+2*s,y-13*s,x+55*s,y+17*s)),fill=(255,255,255),outline=(30,60,90),width=max(2,int(3*s)))
+        rr(d,b((x-75*s,y-250*s,x+75*s,y-65*s)),42*s,shirt, (25,95,120),max(2,int(4*s)))
+        # hoodie pocket
+        rr(d,b((x-35*s,y-125*s,x+35*s,y-88*s)),10*s,(0,125,150))
+        d.arc(b((x-45*s,y-250*s,x+45*s,y-175*s)),0,180,fill=(240,245,255),width=max(2,int(4*s)))
+        # arms
+        d.line([b((x-65*s,y-220*s)),b((x-105*s,y-145*s))],fill=fur,width=max(12,int(25*s)))
+        d.line([b((x+65*s,y-220*s)),b((x+105*s,y-145*s))],fill=fur,width=max(12,int(25*s)))
+        d.ellipse(b((x-118*s,y-165*s,x-85*s,y-132*s)),fill=fur)
+        d.ellipse(b((x+88*s,y-165*s,x+121*s,y-132*s)),fill=fur)
+        # ears/head
+        d.ellipse(b((x-82*s,y-365*s,x-20*s,y-290*s)),fill=fur,outline=(120,75,30),width=max(2,int(4*s)))
+        d.ellipse(b((x+20*s,y-365*s,x+82*s,y-290*s)),fill=fur,outline=(120,75,30),width=max(2,int(4*s)))
+        d.ellipse(b((x-92*s,y-350*s,x+92*s,y-185*s)),fill=fur,outline=(120,75,30),width=max(2,int(4*s)))
+        d.ellipse(b((x-54*s,y-292*s,x+54*s,y-215*s)),fill=muzzle)
+        d.ellipse(b((x-39*s,y-300*s,x-23*s,y-278*s)),fill=(35,35,45)); d.ellipse(b((x+23*s,y-300*s,x+39*s,y-278*s)),fill=(35,35,45))
+        d.ellipse(b((x-12*s,y-267*s,x+12*s,y-251*s)),fill=(45,35,35))
+        if mood=="sad": d.arc(b((x-24*s,y-252*s,x+24*s,y-218*s)),190,350,fill=(80,35,35),width=max(2,int(4*s)))
+        elif mood=="surprised": d.ellipse(b((x-14*s,y-245*s,x+14*s,y-210*s)),fill=(90,35,35))
+        else: d.arc(b((x-28*s,y-255*s,x+28*s,y-215*s)),5,175,fill=(90,35,35),width=max(2,int(4*s)))
+    elif kind=="Chiku":
+        fur=(238,105,44); cream=(255,220,180); shirt=(244,75,145); over=(113,75,185)
+        # tail
+        d.ellipse(b((x+35*s,y-145*s,x+175*s,y-50*s)),fill=fur,outline=(125,55,30),width=max(2,int(4*s)))
+        d.ellipse(b((x+120*s,y-125*s,x+180*s,y-65*s)),fill=cream)
+        rr(d,b((x-42*s,y-75*s,x-7*s,y+3*s)),10*s,over); rr(d,b((x+7*s,y-75*s,x+42*s,y+3*s)),10*s,over)
+        d.ellipse(b((x-52*s,y-14*s,x+0*s,y+16*s)),fill=(255,255,255),outline=(40,40,60),width=max(2,int(3*s)))
+        d.ellipse(b((x+0*s,y-14*s,x+52*s,y+16*s)),fill=(255,255,255),outline=(40,40,60),width=max(2,int(3*s)))
+        rr(d,b((x-65*s,y-245*s,x+65*s,y-65*s)),35*s,over,(75,45,125),max(2,int(4*s)))
+        rr(d,b((x-48*s,y-235*s,x+48*s,y-185*s)),15*s,shirt)
+        # ears and head
+        d.polygon([b((x-75*s,y-290*s)),b((x-82*s,y-420*s)),b((x-15*s,y-330*s))],fill=fur,outline=(120,50,25))
+        d.polygon([b((x+75*s,y-290*s)),b((x+82*s,y-420*s)),b((x+15*s,y-330*s))],fill=fur,outline=(120,50,25))
+        d.ellipse(b((x-88*s,y-360*s,x+88*s,y-190*s)),fill=fur,outline=(120,50,25),width=max(2,int(4*s)))
+        d.ellipse(b((x-62*s,y-290*s,x+62*s,y-205*s)),fill=cream)
+        d.ellipse(b((x-48*s,y-315*s,x-25*s,y-282*s)),fill=(255,255,255)); d.ellipse(b((x+25*s,y-315*s,x+48*s,y-282*s)),fill=(255,255,255))
+        d.ellipse(b((x-39*s,y-307*s,x-29*s,y-288*s)),fill=(35,35,45)); d.ellipse(b((x+29*s,y-307*s,x+39*s,y-288*s)),fill=(35,35,45))
+        d.ellipse(b((x-12*s,y-270*s,x+12*s,y-254*s)),fill=(55,35,35))
+        if mood=="surprised": d.ellipse(b((x-13*s,y-245*s,x+13*s,y-210*s)),fill=(90,35,35))
+        else: d.arc(b((x-27*s,y-255*s,x+27*s,y-215*s)),5,175,fill=(90,35,35),width=max(2,int(4*s)))
+        # arms
+        d.line([b((x-55*s,y-215*s)),b((x-92*s,y-150*s))],fill=fur,width=max(12,int(24*s)))
+        d.line([b((x+55*s,y-215*s)),b((x+92*s,y-150*s))],fill=fur,width=max(12,int(24*s)))
+    else:
+        fur=(130,207,151); inner=(255,177,190); shirt=(255,204,40); shorts=(45,112,195)
+        rr(d,b((x-40*s,y-75*s,x-7*s,y+2*s)),10*s,shorts); rr(d,b((x+7*s,y-75*s,x+40*s,y+2*s)),10*s,shorts)
+        d.ellipse(b((x-52*s,y-12*s,x+0*s,y+17*s)),fill=(255,255,255),outline=(35,70,80),width=max(2,int(3*s)))
+        d.ellipse(b((x+0*s,y-12*s,x+52*s,y+17*s)),fill=(255,255,255),outline=(35,70,80),width=max(2,int(3*s)))
+        rr(d,b((x-65*s,y-245*s,x+65*s,y-65*s)),38*s,shirt,(145,100,25),max(2,int(4*s)))
+        d.polygon([b((x,y-218*s)),b((x-22*s,y-185*s)),b((x-10*s,y-185*s)),b((x-28*s,y-160*s)),b((x+2*s,y-190*s)),b((x-10*s,y-190*s))],fill=(255,255,255))
+        d.line([b((x-55*s,y-215*s)),b((x-92*s,y-150*s))],fill=fur,width=max(12,int(24*s)))
+        d.line([b((x+55*s,y-215*s)),b((x+92*s,y-150*s))],fill=fur,width=max(12,int(24*s)))
+        d.ellipse(b((x-85*s,y-460*s,x-25*s,y-250*s)),fill=fur,outline=(55,115,75),width=max(2,int(4*s)))
+        d.ellipse(b((x+25*s,y-460*s,x+85*s,y-250*s)),fill=fur,outline=(55,115,75),width=max(2,int(4*s)))
+        d.ellipse(b((x-70*s,y-435*s,x-40*s,y-285*s)),fill=inner); d.ellipse(b((x+40*s,y-435*s,x+70*s,y-285*s)),fill=inner)
+        d.ellipse(b((x-88*s,y-355*s,x+88*s,y-190*s)),fill=fur,outline=(55,115,75),width=max(2,int(4*s)))
+        d.ellipse(b((x-48*s,y-285*s,x+48*s,y-215*s)),fill=(238,245,220))
+        d.ellipse(b((x-48*s,y-315*s,x-25*s,y-282*s)),fill=(255,255,255)); d.ellipse(b((x+25*s,y-315*s,x+48*s,y-282*s)),fill=(255,255,255))
+        d.ellipse(b((x-39*s,y-307*s,x-29*s,y-288*s)),fill=(35,35,45)); d.ellipse(b((x+29*s,y-307*s,x+39*s,y-288*s)),fill=(35,35,45))
+        d.ellipse(b((x-10*s,y-270*s,x+10*s,y-254*s)),fill=(245,120,140))
+        if mood=="surprised": d.ellipse(b((x-12*s,y-245*s,x+12*s,y-210*s)),fill=(90,35,35))
+        else: d.arc(b((x-25*s,y-255*s,x+25*s,y-215*s)),5,175,fill=(90,35,35),width=max(2,int(4*s)))
 
-async def tts(text, path):
-    await edge_tts.Communicate(text, "en-US-AriaNeural", rate="+2%").save(str(path))
+def draw_scene(path, story, scene, i, total):
+    base=BG[(i-1)%len(BG)]
+    img=Image.new("RGB",(W,H),base); d=ImageDraw.Draw(img)
+    # layered sunny landscape
+    d.ellipse((-180,370,520,920),fill=(105,205,120)); d.ellipse((380,340,1100,900),fill=(82,190,116))
+    d.rectangle((0,530,W,H),fill=(255,220,145))
+    d.ellipse((1010,45,1170,205),fill=(255,230,80))
+    for cx,cy in [(130,110),(360,80),(760,135),(1080,270)]:
+        d.ellipse((cx-65,cy-28,cx+65,cy+28),fill=(255,255,255))
+        d.ellipse((cx-35,cy-52,cx+35,cy+30),fill=(255,255,255))
+    # small colourful scenery / flowers
+    for x in range(35,1240,115):
+        d.line((x,560,x,610),fill=(55,145,65),width=5)
+        d.ellipse((x-12,548,x+2,562),fill=(255,90,125)); d.ellipse((x+2,548,x+16,562),fill=(255,190,60))
+    # action phrase and scene setting
+    title=str(scene.get("location","मज़ेदार जगह"))
+    rr(d,(38,30,1242,105),22,(255,255,255), (255,255,255),2)
+    d.text((65,48),title[:42],font=get_font(30,True),fill=(55,65,120))
+    d.text((1110,48),f"{i}/{total}",font=get_font(24,True),fill=(55,65,120))
+    # three characters are always visible; different placement, scale and expressions
+    desc=str(scene.get("visual_description",""))
+    low=desc.lower()
+    mood="surprised" if any(k in desc for k in ["अचानक","चौंक","डर","गिर"]) else "happy"
+    poses=[(260,590,0.92),(640,590,0.92),(1010,590,0.92)]
+    for idx,(name,x,y,s) in enumerate([("Golu",*poses[0]),("Chiku",*poses[1]),("Mili",*poses[2])]):
+        character(d,name,x,y,s,mood if idx==1 else "happy",i%3)
+    # speech bubble with one short, readable Hindi line
+    lines=scene.get("dialogue",[])
+    first=next((str(a.get("text","")) for a in lines if a.get("speaker") in ("Golu","Chiku","Mili")), str(lines[0].get("text","")) if lines else "")
+    if first:
+        shown=first[:92] + ("…" if len(first)>92 else "")
+        rr(d,(95,125,1185,235),28,(255,255,255),(70,90,145),4)
+        d.text((125,150),shown,font=get_font(27,True),fill=(45,55,95))
+    # title ribbon and story action caption
+    rr(d,(70,625,1210,700),22,(255,255,255),(255,160,50),3)
+    cap=desc[:95] + ("…" if len(desc)>95 else "")
+    d.text((95,642),cap,font=get_font(22,True),fill=(55,65,100))
+    img.save(path)
+
+async def speak_line(text,path,voice):
+    await edge_tts.Communicate(text,voice,rate="-8%").save(str(path))
 
 def run(cmd):
-    subprocess.run(cmd, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+    subprocess.run(cmd,check=True,stdout=subprocess.DEVNULL,stderr=subprocess.PIPE)
 
 def main():
-    ap = argparse.ArgumentParser()
-    ap.add_argument("--story", required=True)
-    ap.add_argument("--output", required=True)
-    args = ap.parse_args()
-    story = json.loads(Path(args.story).read_text(encoding="utf-8"))
-    scenes = story.get("scenes", [])
-    if not scenes:
-        raise SystemExit("Story contains no scenes.")
-    out = Path(args.output)
-    out.parent.mkdir(parents=True, exist_ok=True)
-    with tempfile.TemporaryDirectory() as temp:
-        td = Path(temp)
-        clips = []
-        for i, scene in enumerate(scenes, 1):
-            lines = scene.get("dialogue", [])
-            spoken = " ".join(str(line.get("text", "")) for line in lines).strip()
-            if not spoken:
-                raise SystemExit(f"Scene {i} has no spoken dialogue.")
-            image = td / f"scene_{i:02d}.png"
-            audio = td / f"scene_{i:02d}.mp3"
-            clip = td / f"scene_{i:02d}.mp4"
-            scene_art(image, story.get("title", "BrambleBop"), scene, i, len(scenes))
-            asyncio.run(tts(spoken, audio))
-            # Slow zoom gives each illustrated scene gentle movement.
-            vf = "scale=1408:792,zoompan=z='min(zoom+0.00035,1.055)':d=1:s=1280x720:fps=24,format=yuv420p"
-            run(["ffmpeg", "-y", "-loop", "1", "-i", str(image), "-i", str(audio),
-                 "-vf", vf, "-c:v", "libx264", "-preset", "veryfast", "-tune", "stillimage",
-                 "-c:a", "aac", "-b:a", "128k", "-shortest", "-movflags", "+faststart", str(clip)])
-            clips.append(clip)
-            print(f"Rendered scene {i}/{len(scenes)}", flush=True)
-        concat = td / "concat.txt"
-        concat.write_text("".join(f"file '{p.as_posix()}'\n" for p in clips), encoding="utf-8")
-        run(["ffmpeg", "-y", "-f", "concat", "-safe", "0", "-i", str(concat),
-             "-c", "copy", "-movflags", "+faststart", str(out)])
-    print(f"VIDEO_CREATED={out}")
-    print(f"SCENES_RENDERED={len(scenes)}")
+    ap=argparse.ArgumentParser(); ap.add_argument("--story",required=True); ap.add_argument("--output",required=True); a=ap.parse_args()
+    story=json.loads(Path(a.story).read_text(encoding="utf-8")); scenes=story.get("scenes",[])
+    if not scenes: raise SystemExit("No scenes in story.")
+    out=Path(a.output); out.parent.mkdir(parents=True,exist_ok=True)
+    with tempfile.TemporaryDirectory() as tmp:
+        td=Path(tmp); clips=[]
+        for i,scene in enumerate(scenes,1):
+            image=td/f"scene_{i:02d}.png"; draw_scene(image,story,scene,i,len(scenes))
+            audio_parts=[]
+            for j,line in enumerate(scene.get("dialogue",[])):
+                spoken=str(line.get("text","")).strip()
+                if not spoken: continue
+                speaker=str(line.get("speaker","Narrator"))
+                voice=VOICES.get(speaker,"hi-IN-MadhurNeural")
+                part=td/f"s{i:02d}_{j:03d}.mp3"
+                asyncio.run(speak_line(spoken,part,voice)); audio_parts.append(part)
+            if not audio_parts: raise SystemExit(f"Scene {i} has no dialogue.")
+            listfile=td/f"audio_{i:02d}.txt"
+            listfile.write_text("".join(f"file '{p.as_posix()}'\n" for p in audio_parts),encoding="utf-8")
+            audio=td/f"scene_{i:02d}.mp3"; run(["ffmpeg","-y","-f","concat","-safe","0","-i",str(listfile),"-c","copy",str(audio)])
+            clip=td/f"scene_{i:02d}.mp4"
+            # Slow, gentle camera drift; scenes remain on screen for the full spoken dialogue.
+            vf="scale=1408:792,zoompan=z='min(zoom+0.00018,1.025)':d=1:s=1280x720:fps=24,format=yuv420p"
+            run(["ffmpeg","-y","-loop","1","-i",str(image),"-i",str(audio),"-vf",vf,"-c:v","libx264","-preset","veryfast","-tune","stillimage","-c:a","aac","-b:a","160k","-shortest","-movflags","+faststart",str(clip)])
+            clips.append(clip); print(f"Rendered colourful character scene {i}/{len(scenes)}",flush=True)
+        concat=td/"concat.txt"; concat.write_text("".join(f"file '{p.as_posix()}'\n" for p in clips),encoding="utf-8")
+        run(["ffmpeg","-y","-f","concat","-safe","0","-i",str(concat),"-c","copy","-movflags","+faststart",str(out)])
+    print(f"VIDEO_CREATED={out}"); print(f"SCENES_RENDERED={len(scenes)}")
 
-if __name__ == "__main__":
-    main()
+if __name__=="__main__": main()
