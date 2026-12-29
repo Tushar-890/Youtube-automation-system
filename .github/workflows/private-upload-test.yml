@@ -10,6 +10,7 @@ on:
   push:
     paths:
       - "automation/render_story_video.py"
+      - "automation/generate_story.py"
       - ".github/workflows/private-upload-test.yml"
 
 permissions:
