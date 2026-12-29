@@ -1,0 +1,57 @@
+name: BrambleBop Video Test
+
+on:
+  workflow_dispatch:
+    inputs:
+      theme:
+        description: "Optional story idea or theme"
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install renderer dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg
+          python -m pip install --upgrade pip
+          pip install Pillow edge-tts
+
+      - name: Generate BrambleBop story
+        env:
+          GEMINI_API_KEY: \${{ secrets.GEMINI_API_KEY }}
+          STORY_THEME: \${{ inputs.theme }}
+        run: |
+          python automation/generate_story.py --channel cartoon --theme "$STORY_THEME" --output output/bramblebop-story.json
+
+      - name: Render narrated episode
+        run: |
+          python automation/render_story_video.py --story output/bramblebop-story.json --output output/bramblebop-test.mp4
+
+      - name: Verify video file
+        run: |
+          ffprobe -v error -show_entries format=duration,size -of json output/bramblebop-test.mp4
+          test "$(stat -c%s output/bramblebop-test.mp4)" -gt 100000
+
+      - name: Save story and video
+        uses: actions/upload-artifact@v4
+        with:
+          name: bramblebop-video-test
+          path: |
+            output/bramblebop-story.json
+            output/bramblebop-test.mp4
+          retention-days: 7
