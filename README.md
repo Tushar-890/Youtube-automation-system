@@ -39,3 +39,19 @@ python automation/run_pipeline.py --channel mystery --output output/mystery.mp4
 
 ## Phone control
 Install GitHub Mobile to monitor workflow runs and receive supported notifications. YouTube Studio can monitor channel uploads. Telegram notifications can be added after the bot is created and its token is saved as a GitHub Secret.
+
+
+## BrambleBop production branch (in progress)
+
+Development is happening on the separate branch `bramblebop-production-v1`. The default `main` branch and existing upload workflow have not been changed.
+
+### Story draft test
+The first production milestone adds a structured original-story generator and a technical media QC gate.
+
+1. In GitHub, open **Settings → Secrets and variables → Actions → New repository secret**.
+2. Add `GEMINI_API_KEY` using an API key created in Google AI Studio. Never put the key in a source file or paste it into chat.
+3. Open **Actions → BrambleBop Story Draft → Run workflow**.
+4. Optionally enter a theme, then run it.
+5. Download the `bramblebop-story-draft` artifact and review the JSON screenplay.
+
+The story workflow only creates a screenplay draft. It does not render or upload a video. The technical QC script is not an artistic review and must not be treated as approval for public publishing.
