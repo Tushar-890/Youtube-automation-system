@@ -40,6 +40,8 @@ def rr(d, box, radius, fill, outline=None, width=1):
 def character(d, kind, x, y, scale=1.0, mood="happy", pose=0):
     # Coordinates are the centre-bottom of a friendly, front/three-quarter facing character.
     s=scale
+    left_lift = 70 if pose % 4 in (0, 2) else 0
+    right_lift = 70 if pose % 4 in (1, 2) else 0
     def b(a): return tuple(int(v) for v in a)
     if kind=="Golu":
         fur=(239,166,45); muzzle=(255,220,174); shirt=(0,165,190); shorts=(45,94,170)
@@ -52,10 +54,10 @@ def character(d, kind, x, y, scale=1.0, mood="happy", pose=0):
         rr(d,b((x-35*s,y-125*s,x+35*s,y-88*s)),10*s,(0,125,150))
         d.arc(b((x-45*s,y-250*s,x+45*s,y-175*s)),0,180,fill=(240,245,255),width=max(2,int(4*s)))
         # arms
-        d.line([b((x-65*s,y-220*s)),b((x-105*s,y-145*s))],fill=fur,width=max(12,int(25*s)))
-        d.line([b((x+65*s,y-220*s)),b((x+105*s,y-145*s))],fill=fur,width=max(12,int(25*s)))
-        d.ellipse(b((x-118*s,y-165*s,x-85*s,y-132*s)),fill=fur)
-        d.ellipse(b((x+88*s,y-165*s,x+121*s,y-132*s)),fill=fur)
+        d.line([b((x-65*s,y-220*s)),b((x-105*s,y-(145+left_lift)*s))],fill=fur,width=max(12,int(25*s)))
+        d.line([b((x+65*s,y-220*s)),b((x+105*s,y-(145+right_lift)*s))],fill=fur,width=max(12,int(25*s)))
+        d.ellipse(b((x-118*s,y-(165+left_lift)*s,x-85*s,y-(132+left_lift)*s)),fill=fur)
+        d.ellipse(b((x+88*s,y-(165+right_lift)*s,x+121*s,y-(132+right_lift)*s)),fill=fur)
         # ears/head
         d.ellipse(b((x-82*s,y-365*s,x-20*s,y-290*s)),fill=fur,outline=(120,75,30),width=max(2,int(4*s)))
         d.ellipse(b((x+20*s,y-365*s,x+82*s,y-290*s)),fill=fur,outline=(120,75,30),width=max(2,int(4*s)))
@@ -87,8 +89,8 @@ def character(d, kind, x, y, scale=1.0, mood="happy", pose=0):
         if mood=="surprised": d.ellipse(b((x-13*s,y-245*s,x+13*s,y-210*s)),fill=(90,35,35))
         else: d.arc(b((x-27*s,y-255*s,x+27*s,y-215*s)),5,175,fill=(90,35,35),width=max(2,int(4*s)))
         # arms
-        d.line([b((x-55*s,y-215*s)),b((x-92*s,y-150*s))],fill=fur,width=max(12,int(24*s)))
-        d.line([b((x+55*s,y-215*s)),b((x+92*s,y-150*s))],fill=fur,width=max(12,int(24*s)))
+        d.line([b((x-55*s,y-215*s)),b((x-92*s,y-(150+left_lift)*s))],fill=fur,width=max(12,int(24*s)))
+        d.line([b((x+55*s,y-215*s)),b((x+92*s,y-(150+right_lift)*s))],fill=fur,width=max(12,int(24*s)))
     else:
         fur=(130,207,151); inner=(255,177,190); shirt=(255,204,40); shorts=(45,112,195)
         rr(d,b((x-40*s,y-75*s,x-7*s,y+2*s)),10*s,shorts); rr(d,b((x+7*s,y-75*s,x+40*s,y+2*s)),10*s,shorts)
@@ -96,8 +98,8 @@ def character(d, kind, x, y, scale=1.0, mood="happy", pose=0):
         d.ellipse(b((x+0*s,y-12*s,x+52*s,y+17*s)),fill=(255,255,255),outline=(35,70,80),width=max(2,int(3*s)))
         rr(d,b((x-65*s,y-245*s,x+65*s,y-65*s)),38*s,shirt,(145,100,25),max(2,int(4*s)))
         d.polygon([b((x,y-218*s)),b((x-22*s,y-185*s)),b((x-10*s,y-185*s)),b((x-28*s,y-160*s)),b((x+2*s,y-190*s)),b((x-10*s,y-190*s))],fill=(255,255,255))
-        d.line([b((x-55*s,y-215*s)),b((x-92*s,y-150*s))],fill=fur,width=max(12,int(24*s)))
-        d.line([b((x+55*s,y-215*s)),b((x+92*s,y-150*s))],fill=fur,width=max(12,int(24*s)))
+        d.line([b((x-55*s,y-215*s)),b((x-92*s,y-(150+left_lift)*s))],fill=fur,width=max(12,int(24*s)))
+        d.line([b((x+55*s,y-215*s)),b((x+92*s,y-(150+right_lift)*s))],fill=fur,width=max(12,int(24*s)))
         d.ellipse(b((x-85*s,y-460*s,x-25*s,y-250*s)),fill=fur,outline=(55,115,75),width=max(2,int(4*s)))
         d.ellipse(b((x+25*s,y-460*s,x+85*s,y-250*s)),fill=fur,outline=(55,115,75),width=max(2,int(4*s)))
         d.ellipse(b((x-70*s,y-435*s,x-40*s,y-285*s)),fill=inner); d.ellipse(b((x+40*s,y-435*s,x+70*s,y-285*s)),fill=inner)
@@ -109,7 +111,7 @@ def character(d, kind, x, y, scale=1.0, mood="happy", pose=0):
         if mood=="surprised": d.ellipse(b((x-12*s,y-245*s,x+12*s,y-210*s)),fill=(90,35,35))
         else: d.arc(b((x-25*s,y-255*s,x+25*s,y-215*s)),5,175,fill=(90,35,35),width=max(2,int(4*s)))
 
-def draw_scene(path, story, scene, i, total, dialogue_line=None):
+def draw_scene(path, story, scene, i, total, dialogue_line=None, line_index=0):
     base=BG[(i-1)%len(BG)]
     img=Image.new("RGB",(W,H),base); d=ImageDraw.Draw(img)
     # Layered sunny landscape with a little variation from scene to scene.
@@ -148,7 +150,7 @@ def draw_scene(path, story, scene, i, total, dialogue_line=None):
             for sx,sy in [(x-125,y-380),(x+125,y-330),(x+105,y-455)]:
                 d.line((sx-10,sy,sx+10,sy),fill=(255,170,45),width=5)
                 d.line((sx,sy-10,sx,sy+10),fill=(255,170,45),width=5)
-        character(d,name,x,y,scale,mood if active else "happy",(i+idx)%4)
+        character(d,name,x,y,scale,mood if active else "happy",(i+line_index+idx)%4)
 
     # Each spoken line gets its own matching speaker label and visual focus.
     if spoken:
@@ -205,7 +207,7 @@ def main():
                 speaker=normalise_speaker(line.get("speaker","Narrator"))
                 voice=VOICES.get(speaker,"hi-IN-MadhurNeural")
                 image=td/f"scene_{i:02d}_line_{j:02d}.png"
-                draw_scene(image,story,scene,i,len(scenes),dialogue_line=line)
+                draw_scene(image,story,scene,i,len(scenes),dialogue_line=line,line_index=j)
                 audio=td/f"scene_{i:02d}_line_{j:02d}.mp3"
                 asyncio.run(speak_line(spoken,audio,voice))
                 clip=td/f"scene_{i:02d}_line_{j:02d}.mp4"
