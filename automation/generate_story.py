@@ -71,14 +71,15 @@ visual action and dialogue. Ensure all spoken dialogue is in Hindi Devanagari an
         url, data=json.dumps(body).encode("utf-8"),
         headers={"Content-Type": "application/json"}, method="POST"
     )
-    # Gemini can return transient 503/429 responses during busy periods.
-    # Retry the initial generation request too (previously only expansion retried).
-    payload = None
+    # Retry both transient API errors and malformed/partial JSON responses.
+    story = None
     last_error = None
     for retry in range(5):
         try:
             with urllib.request.urlopen(req, timeout=180) as response:
                 payload = json.loads(response.read().decode("utf-8"))
+            raw = payload["candidates"][0]["content"]["parts"][0]["text"]
+            story = json.loads(raw)
             break
         except urllib.error.HTTPError as exc:
             detail = exc.read().decode("utf-8", errors="replace")[:1200]
@@ -89,18 +90,16 @@ visual action and dialogue. Ensure all spoken dialogue is in Hindi Devanagari an
             last_error = str(exc)
             if retry == 4:
                 raise RuntimeError(f"Could not reach Gemini API after retries: {exc}") from exc
+        except (KeyError, IndexError, TypeError, json.JSONDecodeError) as exc:
+            last_error = f"Gemini returned malformed or incomplete JSON: {exc}"
+            if retry == 4:
+                raise RuntimeError("Gemini did not return the required JSON story structure after 5 attempts.") from exc
         delay = min(60, 8 * (2 ** retry))
-        print(f"Gemini temporarily unavailable ({last_error}); retrying in {delay}s ({retry + 1}/5)...", flush=True)
+        print(f"Gemini response failed ({last_error}); retrying in {delay}s ({retry + 1}/5)...", flush=True)
         time.sleep(delay)
 
-    if payload is None:
+    if story is None:
         raise RuntimeError(f"Gemini story generation failed after retries: {last_error}")
-
-    try:
-        raw = payload["candidates"][0]["content"]["parts"][0]["text"]
-        story = json.loads(raw)
-    except (KeyError, IndexError, TypeError, json.JSONDecodeError) as exc:
-        raise RuntimeError("Gemini did not return the required JSON story structure.") from exc
 
     # A first draft can be slightly short even with a generous token budget.
     # Expand it in-place rather than failing and making the user rerun the workflow.
