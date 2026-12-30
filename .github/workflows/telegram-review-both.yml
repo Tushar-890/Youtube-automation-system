@@ -1,4 +1,5 @@
 name: BrambleBop Full Episode Review
+# Manual review build; no scheduled publishing.
 on:
   push:
     paths:
