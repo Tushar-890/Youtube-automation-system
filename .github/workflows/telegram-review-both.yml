@@ -1,17 +1,23 @@
-name: BrambleBop Telegram Review - Full Episode and Short
+name: BrambleBop Full Episode Review
 on:
   push:
     paths:
       - ".github/workflows/telegram-review-both.yml"
+  workflow_dispatch:
+    inputs:
+      theme:
+        description: "Optional Hindi cartoon episode theme"
+        required: false
+        type: string
 permissions:
   contents: read
 concurrency:
-  group: bramblebop-telegram-review-both
+  group: bramblebop-full-episode-review
   cancel-in-progress: false
 jobs:
   render-and-send:
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -23,46 +29,35 @@ jobs:
           sudo apt-get install -y ffmpeg fonts-noto-core
           python -m pip install --upgrade pip
           pip install Pillow edge-tts google-api-python-client google-auth
-      - name: Generate a fresh full Hindi episode
+      - name: Generate a full-length Hindi episode
         env:
           GEMINI_API_KEY: ${{ secrets.BRAMBLEBOP_GEMINI_KEY }}
-          STORY_THEME: "जादुई जंगल में खोया हुआ सितारा — दोस्ती, रहस्य और मज़ेदार खोज"
+          STORY_THEME: ${{ inputs.theme || 'जादुई जंगल में खोया हुआ सितारा — दोस्ती, रहस्य और मज़ेदार खोज' }}
         run: |
           mkdir -p output
           python automation/generate_story.py --channel cartoon --theme "$STORY_THEME" --output output/bramblebop-full-story.json
       - name: Render full episode
         run: |
           python automation/render_story_video.py --story output/bramblebop-full-story.json --output output/bramblebop-full-episode.mp4
-      - name: Render approved-style vertical short
-        run: |
-          python automation/render_momo_ollie.py --output output/bramblebop-short.mp4
-      - name: Prepare Telegram-sized review copies and verify both videos
+      - name: Prepare Telegram review copy and verify duration, audio and video
         run: |
           set -euo pipefail
           ffmpeg -y -i output/bramblebop-full-episode.mp4 -vf "scale=-2:480" -c:v libx264 -preset veryfast -b:v 330k -maxrate 380k -bufsize 760k -c:a aac -b:a 48k -movflags +faststart output/full-episode-telegram.mp4
-          ffmpeg -y -i output/bramblebop-short.mp4 -c:v libx264 -preset veryfast -crf 25 -c:a aac -b:a 96k -movflags +faststart output/short-telegram.mp4
           ffprobe -v error -show_entries format=duration,size:stream=codec_type,width,height -of json output/full-episode-telegram.mp4 > output/full-ffprobe.json
-          ffprobe -v error -show_entries format=duration,size:stream=codec_type,width,height -of json output/short-telegram.mp4 > output/short-ffprobe.json
           python - <<'PY'
           import json
           from pathlib import Path
-          for label, path, probe in [
-              ("FULL", Path("output/full-episode-telegram.mp4"), "output/full-ffprobe.json"),
-              ("SHORT", Path("output/short-telegram.mp4"), "output/short-ffprobe.json"),
-          ]:
-              d=json.loads(Path(probe).read_text())
-              streams=d.get("streams", [])
-              v=next((s for s in streams if s.get("codec_type")=="video"), None)
-              a=next((s for s in streams if s.get("codec_type")=="audio"), None)
-              duration=float(d["format"]["duration"])
-              size=path.stat().st_size
-              assert v and a, f"{label}: missing video or audio"
-              assert size < 49_000_000, f"{label}: {size} bytes exceeds Telegram upload safety limit"
-              if label=="FULL":
-                  assert duration >= 420, f"Full episode too short: {duration:.1f}s"
-              else:
-                  assert 45 <= duration <= 180, f"Short duration outside 45-180s: {duration:.1f}s"
-              print(f"{label}_QC=PASS duration={duration:.1f}s size={size} dimensions={v['width']}x{v['height']}")
+          path=Path("output/full-episode-telegram.mp4")
+          d=json.loads(Path("output/full-ffprobe.json").read_text())
+          streams=d.get("streams", [])
+          v=next((s for s in streams if s.get("codec_type")=="video"), None)
+          a=next((s for s in streams if s.get("codec_type")=="audio"), None)
+          duration=float(d["format"]["duration"])
+          size=path.stat().st_size
+          assert v and a, "Missing video or audio stream"
+          assert duration >= 540, f"Episode is under 9 minutes: {duration:.1f}s"
+          assert size < 49_000_000, f"Telegram copy too large: {size} bytes"
+          print(f"FULL_EPISODE_QC=PASS duration={duration:.1f}s size={size} dimensions={v['width']}x{v['height']}")
           PY
       - name: Send full episode to Telegram
         env:
@@ -72,29 +67,16 @@ jobs:
           set -euo pipefail
           test -n "$TELEGRAM_BOT_TOKEN"
           test -n "$TELEGRAM_CHAT_ID"
-          RESPONSE="$(curl --fail --silent --show-error -X POST "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendVideo" -F "chat_id=${TELEGRAM_CHAT_ID}" -F "video=@output/full-episode-telegram.mp4" -F "caption=🐻 BrambleBop — fresh full Hindi cartoon episode (review copy)")"
+          RESPONSE="$(curl --fail --silent --show-error -X POST "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendVideo" -F "chat_id=${TELEGRAM_CHAT_ID}" -F "video=@output/full-episode-telegram.mp4" -F "caption=🐻 BrambleBop — full Hindi cartoon episode (review copy)")"
           echo "$RESPONSE" | python -c 'import json,sys; d=json.load(sys.stdin); assert d.get("ok") is True, d; print("TELEGRAM_FULL_SENT=true")'
-      - name: Send short to Telegram
-        env:
-          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
-          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
-        run: |
-          set -euo pipefail
-          RESPONSE="$(curl --fail --silent --show-error -X POST "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendVideo" -F "chat_id=${TELEGRAM_CHAT_ID}" -F "video=@output/short-telegram.mp4" -F "caption=🪁 BrambleBop — The Great Kite Rescue Hindi cartoon short (review copy)")"
-          echo "$RESPONSE" | python -c 'import json,sys; d=json.load(sys.stdin); assert d.get("ok") is True, d; print("TELEGRAM_SHORT_SENT=true")'
-      - name: Save both review files
+      - name: Save full episode files for inspection
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: bramblebop-full-and-short-review
+          name: bramblebop-full-episode-review
           path: |
             output/bramblebop-full-story.json
             output/bramblebop-full-episode.mp4
-            output/bramblebop-short.mp4
             output/full-episode-telegram.mp4
-            output/short-telegram.mp4
             output/full-ffprobe.json
-            output/short-ffprobe.json
           retention-days: 7
-
-# Triggered again after the workflow is registered on the default branch.
