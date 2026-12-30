@@ -36,7 +36,7 @@ jobs:
           import json
           d=json.load(open("output/ffprobe.json"))
           v=next(s for s in d["streams"] if s["codec_type"]=="video")
-          assert (v["width"],v["height"])==(720,1280), v
+          assert (v["width"],v["height"])==(1080,1920), v
           assert any(s["codec_type"]=="audio" for s in d["streams"])
           assert int(d["format"]["size"])>100000
           print("VERTICAL_MP4_QC=PASS")
