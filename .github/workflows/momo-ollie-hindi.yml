@@ -1,4 +1,4 @@
-name: BrambleBop Momo and Ollie Hindi Cartoon
+name: BrambleBop Kite Rescue Hindi Cartoon
 on:
   workflow_dispatch:
   push:
@@ -31,9 +31,10 @@ jobs:
           python automation/render_momo_ollie.py --output output/momo-ollie-hindi.mp4
           cat > output/momo-ollie-story.json <<'JSON'
           {
-            "title": "Momo Ka Laal Gubbara | मोमो और ओली की हिंदी कार्टून कहानी",
-            "logline": "मोमो का लाल गुब्बारा हवा में उड़ जाता है। उसका दोस्त ओली उसे ढूँढने और वापस पाने में मदद करता है।",
-            "ending_message": "मुश्किल समय में दोस्त हमेशा मदद करते हैं!"
+            "title": "The Great Kite Rescue | मोमो और दोस्तों की पतंग बचाओ",
+            "logline": "मोमो की पतंग उड़ जाती है। ओली आसमान में उड़कर उसे ढूँढता है और गोलू मिलकर पतंग वापस लाने में मदद करता है।",
+            "characters": ["Momo the fox", "Ollie the owl", "Golu the bear"],
+            "ending_message": "मिलकर काम करने से मुश्किल काम भी आसान हो जाता है!"
           }
           JSON
       - name: Verify MP4
