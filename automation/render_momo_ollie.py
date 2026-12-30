@@ -425,7 +425,7 @@ def main():
             clips.append(clip)
         concat=td/"list.txt"; concat.write_text("".join(f"file '{p.as_posix()}'\n" for p in clips),encoding="utf-8")
         # Soft original two-tone ambience; keep dialogue clearly in front.
-        run(["ffmpeg","-y","-f","concat","-safe","0","-i",str(concat),"-f","lavfi","-i","sine=frequency=330:sample_rate=44100","-filter_complex","[1:a]volume=0.012[bg];[0:a][bg]amix=inputs=2:duration=first:dropout_transition=2[a]","-map","0:v","-map","[a]","-vf","scale=1080:1920:flags=lanczos","-r","30","-c:v","libx264","-preset","slow","-crf","17","-c:a","aac","-b:a","160k","-movflags","+faststart",str(out)])
+        run(["ffmpeg","-y","-f","concat","-safe","0","-i",str(concat),"-f","lavfi","-i","sine=frequency=330:sample_rate=44100","-filter_complex","[1:a]volume=0.012[bg];[0:a][bg]amix=inputs=2:duration=first:dropout_transition=2[a]","-map","0:v","-map","[a]","-vf","scale=1080:1920:flags=lanczos","-r","30","-c:v","libx264","-preset","slow","-b:v","380k","-maxrate","450k","-bufsize","900k","-c:a","aac","-b:a","64k","-movflags","+faststart",str(out)])
     total=float(subprocess.check_output(["ffprobe","-v","error","-show_entries","format=duration","-of","default=nw=1:nk=1",str(out)],text=True).strip())
     print(f"VIDEO_CREATED={out} DURATION_SECONDS={total:.1f}")
     if total < 540: raise RuntimeError(f"Episode under 9 minutes: {total:.1f}s")
