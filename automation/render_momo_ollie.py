@@ -142,9 +142,23 @@ def character(d,kind,x,ground,s=1.0,phase=0.0,speaking=False,action="idle"):
         for side in (-1,1):
             fx=x+side*37*s
             d.line((fx,y-3*s,fx+side*10*s,y+39*s),fill=(235,164,38),width=9)
-        # flapping wings
+        # articulated wings: broad feathered silhouettes open fully in flight
+        flap=math.sin(phase*2*math.pi)
+        spread=1.0 if action=="fly" else (0.48 if action=="wave" else 0.30)
         for side in (-1,1):
-            d.ellipse((x+side*48*s-28*s,y-155*s-wing,x+side*48*s+30*s,y-35*s+wing),fill=(116,72,50),outline=dark,width=3)
+            sh=(x+side*48*s,y-150*s)
+            lift=flap*48*s if action=="fly" else flap*17*s
+            tip=(x+side*(155*spread)*s,y-215*s-lift)
+            elbow=(x+side*(112*spread)*s,y-105*s-lift*.55)
+            low=(x+side*(125*spread)*s,y-42*s-lift*.25)
+            pts=[sh,elbow,tip,(x+side*132*spread*s,y-185*s-lift),(x+side*116*spread*s,y-150*s-lift*.4),low,(x+side*78*spread*s,y-78*s)]
+            d.polygon(pts,fill=(116,72,50),outline=dark)
+            d.line((sh,tip),fill=(181,132,91),width=max(3,int(5*s)))
+            for feather in range(4):
+                fx=x+side*(105+feather*10)*spread*s
+                fy=y-(170-feather*17)*s-lift*(.7-feather*.1)
+                d.line((x+side*62*s,y-112*s,fx,fy),fill=(190,143,99),width=max(2,int(3*s)))
+            d.ellipse((sh[0]-12*s,sh[1]-10*s,sh[0]+12*s,sh[1]+10*s),fill=(147,96,65),outline=dark,width=2)
         # head and ear tufts
         d.ellipse((x-88*s,y-335*s,x+88*s,y-155*s),fill=brown,outline=dark,width=4)
         d.polygon([(x-65*s,y-300*s),(x-92*s,y-380*s),(x-15*s,y-330*s)],fill=brown,outline=dark)
@@ -161,6 +175,38 @@ def character(d,kind,x,ground,s=1.0,phase=0.0,speaking=False,action="idle"):
         d.polygon([(x-13*s,y-230*s),(x+13*s,y-230*s),(x,y-210*s)],fill=(245,166,35),outline=dark)
         if speaking: d.ellipse((x-12*s,y-204*s,x+12*s,y-180*s),fill=(75,30,25))
         else: d.arc((x-14*s,y-202*s,x+14*s,y-181*s),0,180,fill=dark,width=3)
+def draw_kite(d,x,y,phase,scale=1.0,taut=False):
+    # Bright diamond kite with fabric panels, bamboo spars, bow knots and a long ribbon tail.
+    x=float(x); y=float(y); q=scale
+    d.polygon([(x,y-55*q),(x+46*q,y),(x,y+55*q),(x-46*q,y)],fill=(235,45,83),outline=(103,27,50))
+    d.polygon([(x,y-48*q),(x+38*q,y),(x,y+48*q)],fill=(255,145,70))
+    d.polygon([(x,y+48*q),(x-38*q,y),(x,y-48*q)],fill=(255,220,78))
+    d.line((x,y-54*q,x,y+54*q),fill=(255,247,220),width=max(2,int(4*q)))
+    d.line((x-44*q,y,x+44*q,y),fill=(255,247,220),width=max(2,int(4*q)))
+    d.ellipse((x-5*q,y-5*q,x+5*q,y+5*q),fill=(255,255,255))
+    d.line((x,y+54*q,x-7*q,y+91*q),fill=(74,53,42),width=max(2,int(3*q)))
+    for n in range(5):
+        sway=math.sin(phase*2*math.pi+n*.8)*12*q
+        tx=x-7*q+sway; ty=y+(95+n*27)*q
+        d.polygon([(tx,ty),(tx-12*q,ty+12*q),(tx+7*q,ty+22*q)],fill=[(255,90,120),(255,224,85),(70,190,230),(255,255,245),(255,90,120)][n])
+    if taut:
+        d.line((x,y+55*q,x-20*q,y+104*q),fill=(68,49,40),width=3)
+def draw_ladder(d,phase,x=430,base=905,top=405):
+    # Two wooden rails, visible rung spacing, grain and metal foot caps.
+    dx=(top-base)*.16
+    left0=x; right0=x+54; left1=x+dx; right1=x+54+dx
+    d.line((left0,base,left1,top),fill=(111,68,39),width=18)
+    d.line((right0,base,right1,top),fill=(111,68,39),width=18)
+    d.line((left0+3,base,left1+3,top),fill=(190,137,79),width=4)
+    d.line((right0+3,base,right1+3,top),fill=(190,137,79),width=4)
+    for n in range(1,8):
+        t=n/8; yy=base+(top-base)*t
+        lx=left0+(left1-left0)*t; rx=right0+(right1-right0)*t
+        d.line((lx,yy,rx,yy),fill=(205,157,98),width=10)
+        d.line((lx+3,yy-2,rx-3,yy-2),fill=(235,194,131),width=2)
+    d.rectangle((left0-12,base-4,left0+12,base+5),fill=(90,95,100))
+    d.rectangle((right0-12,base-4,right0+12,base+5),fill=(90,95,100))
+
 def balloon(d,x,y,phase,scale=1):
     sway=math.sin(phase*2*math.pi)*10
     x+=sway
@@ -251,36 +297,35 @@ def background(d,scene,phase):
 def frame(path,speaker,scene,caption,p,mouth):
     im=Image.new("RGB",(W,H)); d=ImageDraw.Draw(im)
     background(d,scene,p)
-    if scene in ("kite","flight","tree","golu","rescue","end"):
-        if scene=="kite": kx=350+int(280*p); ky=430-int(190*p)
-        elif scene=="flight": kx=570-int(110*p); ky=210+int(60*math.sin(p*math.pi))
-        elif scene in ("tree","golu","rescue","end"): kx=570; ky=390
-        else: kx=570; ky=260
-        # kite is larger and clearly snagged against the rescue tree branch
-        d.polygon([(kx,ky-52),(kx+43,ky),(kx,ky+52),(kx-43,ky)],fill=(245,54,91),outline=(118,28,54))
-        d.polygon([(kx,ky-45),(kx+35,ky),(kx,ky+45)],fill=(255,142,76))
-        d.polygon([(kx,ky+45),(kx-35,ky),(kx,ky-45)],fill=(255,225,91))
-        d.line((kx,ky-52,kx,ky+52),fill=(255,248,213),width=4)
-        d.line((kx-43,ky,kx+43,ky),fill=(255,248,213),width=4)
-        for n in range(5):
-            tx=kx+int(20*math.sin(p*5+n)); ty=ky+63+n*23
-            d.ellipse((tx-6,ty-6,tx+6,ty+6),fill=[(255,220,75),(80,190,235),(255,255,255)][n%3])
-        if scene in ("tree","golu","rescue","end"):
-            # visible string wraps around the branch; leaves frame the trapped kite
-            d.line((kx,ky+52,kx-15,ky+105,545,445,530,414),fill=(62,48,44),width=3)
-            d.arc((520,390,565,438),190,350,fill=(255,238,196),width=4)
-            for lx,ly in [(525,385),(548,375),(595,420),(612,445)]:
-                d.ellipse((lx-12,ly-5,lx+12,ly+5),fill=(91,165,76),outline=(44,112,55),width=2)
+    # The kite is visible from the very first shot, then flies, snags, and is recovered.
+    if scene=="momo":
+        draw_kite(d,310+int(12*math.sin(p*2*math.pi)),510,p,.78)
+    elif scene=="kite":
+        draw_kite(d,350+int(280*p),430-int(190*p),p,.95)
+    elif scene=="flight":
+        draw_kite(d,570-int(110*p),210+int(60*math.sin(p*math.pi)),p,.85)
+    elif scene in ("tree","golu"):
+        draw_kite(d,570,390,p,1.0,True)
+        d.line((570,445,545,445,530,414),fill=(62,48,44),width=3)
+        d.arc((520,390,565,438),190,350,fill=(255,238,196),width=4)
+    elif scene=="rescue":
+        if speaker=="Momo":
+            draw_kite(d,340-int(12*p),540- int(25*math.sin(p*math.pi)),p,.9)
+        else:
+            # As the friends pull together, the kite visibly comes free of the branch.
+            kx=570-int(210*p); ky=390+int(150*p)
+            draw_kite(d,kx,ky,p,.95)
+            d.line((kx,ky+54,kx+35,ky+85),fill=(68,49,40),width=3)
+    elif scene=="end":
+        draw_kite(d,205+int(125*p),500-int(18*math.sin(p*math.pi)),p,.82)
     mx=190; mg=875; ox=520; og=875; gx=520; gg=875
     show_momo=True; show_ollie=scene in ("ollie","flight","tree","golu","rescue","end")
     show_golu=scene in ("golu","rescue","end")
     ma="idle"; oa="idle"; ga="idle"
     if scene=="momo":
         mx=220+int(18*math.sin(p*2*math.pi)); ma="wave" if speaker=="Momo" else "idle"
-        d.line((mx+80,650,360,420),fill=(65,65,75),width=3)
     elif scene=="kite":
         mx=205+int(70*p); ma="reach"
-        d.line((mx+65,655,350+int(280*p),430-int(190*p)),fill=(70,65,75),width=3)
         for n in range(6):
             xx=100+n*23+int(18*math.sin(p*9+n)); yy=400+n*45
             d.arc((xx,yy,xx+40,yy+22),190,330,fill=(255,255,255),width=4)
@@ -294,22 +339,25 @@ def frame(path,speaker,scene,caption,p,mouth):
     elif scene=="tree":
         mx=190; ox=500; og=620; oa="point"
     elif scene=="golu":
-        mx=185; ox=520; gx=430; ga="wave"
+        mx=185; ox=520; gx=390+int(35*p); ga="walk"
+        draw_ladder(d,p,x=455-int(12*p))
     elif scene=="rescue":
         mx=235; ox=480; gx=625; ga="hold"; oa="point"; ma="reach"
-        d.line((gx-40,880,570,405),fill=(145,91,49),width=16)
-        d.line((gx+20,880,630,405),fill=(145,91,49),width=16)
-        for n in range(6):
-            yy=820-n*80
-            d.line((gx-30+n*13,yy,gx+22+n*13,yy-2),fill=(235,192,115),width=8)
+        draw_ladder(d,p,x=455)
+        # Ollie leans and points; Momo reaches for the freed kite; Golu braces the ladder.
     elif scene=="end":
-        mx=235; ox=430; gx=605; ma=oa=ga="jump"
+        mx=150+int(110*p); ox=350+int(110*p); gx=555+int(95*p)
+        ma=oa=ga="walk"
     if show_momo: d.ellipse((mx-80,875,mx+80,905),fill=(75,145,78))
     if show_ollie and scene!="flight": d.ellipse((ox-70,875,ox+70,905),fill=(75,145,78))
     if show_golu: d.ellipse((gx-85,875,gx+85,905),fill=(75,145,78))
     if show_momo: character(d,"Momo",mx,mg,1.0,p,mouth and speaker=="Momo",ma)
     if show_ollie: character(d,"Ollie",ox,og,.92,p,mouth and speaker=="Ollie",oa)
     if show_golu: character(d,"Golu",gx,gg,1.05,p,mouth and speaker=="Golu",ga)
+    # Subtle foreground wind/grass movement gives the scene life.
+    for n in range(12):
+        xx=(n*67+int(p*55))%720; yy=960+(n%3)*65
+        d.line((xx,yy,xx+14,yy-9),fill=(72,145,68),width=3)
     rr(d,(24,24,696,105),22,(255,255,255),(72,103,138),3)
     d.text((48,43),"मोमो और दोस्तों की पतंग बचाओ!",font=FONTS[30],fill=(48,64,100))
     rr(d,(26,1030,694,1245),30,(255,255,255),(65,96,132),4)
@@ -324,6 +372,7 @@ def frame(path,speaker,scene,caption,p,mouth):
     if row: rows.append(row)
     for j,line in enumerate(rows[:3]): d.text((52,1092+j*42),line,font=FONTS[30],fill=(38,48,68))
     im.save(path)
+
 async def tts(text,path,voice):
     last=None
     for attempt in range(4):
