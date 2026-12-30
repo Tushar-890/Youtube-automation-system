@@ -385,13 +385,23 @@ def frame(path,speaker,scene,caption,p,mouth):
 
 async def tts(text,path,voice):
     last=None
-    for attempt in range(4):
+    # Edge TTS occasionally closes websocket sessions when many lines are requested.
+    # Retry with a longer backoff and pace successful requests to avoid rate limiting.
+    for attempt,wait in enumerate((5,10,20,35,55,80,110,140),start=1):
         try:
+            if path.exists(): path.unlink()
             await edge_tts.Communicate(text,voice,rate="-3%",volume="+0%").save(str(path))
-            if path.exists() and path.stat().st_size>1000: return
-        except Exception as e: last=e
-        await asyncio.sleep(2+attempt*3)
-    raise RuntimeError(f"Edge TTS failed: {last}")
+            if path.exists() and path.stat().st_size>1000:
+                await asyncio.sleep(1.5)
+                return
+            last=RuntimeError("Edge TTS returned an empty or incomplete audio file")
+        except Exception as e:
+            last=e
+        if path.exists(): path.unlink()
+        if attempt < 8:
+            print(f"TTS_RETRY voice={voice} attempt={attempt}/8 wait={wait}s error={last}",flush=True)
+            await asyncio.sleep(wait)
+    raise RuntimeError(f"Edge TTS failed after 8 attempts for voice {voice}: {last}")
 def run(cmd): subprocess.run(cmd,check=True,stdout=subprocess.DEVNULL,stderr=subprocess.PIPE)
 def main():
     ap=argparse.ArgumentParser(); ap.add_argument("--output",required=True); a=ap.parse_args()
