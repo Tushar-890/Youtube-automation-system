@@ -125,6 +125,6 @@ def main():
             clips.append(clip)
         concat=td/"list.txt"; concat.write_text("".join(f"file '{p.as_posix()}'\n" for p in clips),encoding="utf-8")
         # Generate a quiet original ambient bed (soft sine tones), mixed under speech.
-        run(["ffmpeg","-y","-f","concat","-safe","0","-i",str(concat),"-f","lavfi","-i","sine=frequency=220:sample_rate=44100","-filter_complex","[1:a]volume=0.025[bg];[0:a][bg]amix=inputs=2:duration=first:dropout_transition=2[a]","-map","0:v","-map","[a]","-c:v","copy","-c:a","aac","-b:a","128k","-movflags","+faststart",str(out)])
+        run(["ffmpeg","-y","-f","concat","-safe","0","-i",str(concat),"-f","lavfi","-i","sine=frequency=220:sample_rate=44100","-filter_complex","[1:a]volume=0.025[bg];[0:a][bg]amix=inputs=2:duration=first:dropout_transition=2[a]","-map","0:v","-map","[a]","-vf","scale=1080:1920","-c:v","libx264","-preset","veryfast","-crf","20","-c:a","aac","-b:a","128k","-movflags","+faststart",str(out)])
     print(f"VIDEO_CREATED={out}")
 if __name__=="__main__": main()
