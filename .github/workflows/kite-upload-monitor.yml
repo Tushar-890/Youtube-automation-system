@@ -88,6 +88,18 @@ jobs:
           print("VERTICAL_MP4_QC=PASS")
           PY
 
+      - name: Send finished video to Telegram for your review
+        if: steps.prior.outputs.already_uploaded != 'true'
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: |
+          set -euo pipefail
+          test -n "$TELEGRAM_BOT_TOKEN" || { echo "::error::TELEGRAM_BOT_TOKEN is missing"; exit 1; }
+          test -n "$TELEGRAM_CHAT_ID" || { echo "::error::TELEGRAM_CHAT_ID is missing"; exit 1; }
+          RESPONSE="$(curl --fail --silent --show-error -X POST "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendVideo" -F "chat_id=${TELEGRAM_CHAT_ID}" -F "video=@output/momo-ollie-hindi.mp4" -F "caption=🐻 BrambleBop test episode: The Great Kite Rescue. Please review the video and tell me whether it is approved.")"
+          echo "$RESPONSE" | python -c 'import json,sys; d=json.load(sys.stdin); assert d.get("ok") is True, d; print("TELEGRAM_VIDEO_SENT=true")'
+
       - name: Try private YouTube upload
         id: upload
         if: steps.prior.outputs.already_uploaded != 'true'
