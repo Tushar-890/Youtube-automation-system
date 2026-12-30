@@ -7,10 +7,6 @@ on:
         description: "Optional story idea or theme"
         required: false
         type: string
-  schedule:
-    # 10:30 AM India Standard Time = 05:00 UTC
-    - cron: "0 5 * * *"
-
 permissions:
   contents: read
 
@@ -91,7 +87,7 @@ jobs:
         env:
           YOUTUBE_TOKEN_JSON: ${{ secrets.YOUTUBE_TOKEN_JSON }}
         run: |
-          python automation/upload_youtube.py output/bramblebop-episode.mp4 --privacy public --story output/bramblebop-story.json
+          python automation/upload_youtube.py output/bramblebop-episode.mp4 --privacy private --story output/bramblebop-story.json
 
       - name: Send successful-upload notification to Telegram
         if: success()
