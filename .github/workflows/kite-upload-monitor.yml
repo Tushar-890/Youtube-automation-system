@@ -8,6 +8,7 @@ on:
 permissions:
   contents: read
   actions: read
+  actions: write
 
 concurrency:
   group: bramblebop-approved-kite-public-upload
@@ -72,3 +73,9 @@ jobs:
           VIDEO_URL="https://www.youtube.com/watch?v=$VIDEO_ID"
           RESPONSE="$(curl --fail --silent --show-error -X POST "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage" --data-urlencode "chat_id=${TELEGRAM_CHAT_ID}" --data-urlencode "text=✅ BrambleBop Short is now PUBLIC on YouTube: ${VIDEO_URL}")"
           echo "$RESPONSE" | python -c 'import json,sys; d=json.load(sys.stdin); assert d.get("ok") is True, d'
+
+      - name: Disable this one-time publishing workflow after success
+        if: success()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh api --method PUT "repos/${GITHUB_REPOSITORY}/actions/workflows/kite-upload-monitor.yml/disable"
