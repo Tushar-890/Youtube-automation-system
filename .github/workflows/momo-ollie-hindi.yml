@@ -1,6 +1,10 @@
 name: BrambleBop Momo and Ollie Hindi Cartoon
 on:
   workflow_dispatch:
+  push:
+    paths:
+      - ".github/workflows/momo-ollie-hindi.yml"
+      - "automation/render_momo_ollie.py"
 permissions:
   contents: read
 concurrency:
