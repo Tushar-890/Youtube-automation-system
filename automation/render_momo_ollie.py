@@ -319,9 +319,13 @@ def frame(path,speaker,scene,caption,p,mouth):
     background(d,scene,p)
     # The kite is visible from the very first shot, then flies, snags, and is recovered.
     if scene=="momo":
-        draw_kite(d,310+int(12*math.sin(p*2*math.pi)),510,p,.78)
+        kx=310+int(12*math.sin(p*2*math.pi)); ky=510
+        draw_kite(d,kx,ky,p,.78)
+        d.line((300,820,kx,ky+52),fill=(75,58,48),width=3)
     elif scene=="kite":
-        draw_kite(d,350+int(280*p),430-int(190*p),p,.95)
+        kx=350+int(280*p); ky=430-int(190*p)
+        draw_kite(d,kx,ky,p,.95)
+        d.line((mx if "mx" in locals() else 270,650,kx,ky+52),fill=(75,58,48),width=3)
     elif scene=="flight":
         draw_kite(d,570-int(110*p),210+int(60*math.sin(p*math.pi)),p,.85)
     elif scene in ("tree","golu"):
@@ -359,7 +363,7 @@ def frame(path,speaker,scene,caption,p,mouth):
     elif scene=="tree":
         mx=190; ox=500; og=620; oa="point"
     elif scene=="golu":
-        mx=185; ox=520; gx=390+int(35*p); ga="walk"
+        mx=185; ox=520; gx=390+int(35*p); ga="hold"
         draw_ladder(d,p,x=455-int(12*p))
     elif scene=="rescue":
         mx=235; ox=480; gx=625; ga="hold"; oa="point"; ma="reach"
@@ -423,6 +427,6 @@ def main():
             clips.append(clip)
         concat=td/"list.txt"; concat.write_text("".join(f"file '{p.as_posix()}'\n" for p in clips),encoding="utf-8")
         # Soft original two-tone ambience; keep dialogue clearly in front.
-        run(["ffmpeg","-y","-f","concat","-safe","0","-i",str(concat),"-f","lavfi","-i","sine=frequency=330:sample_rate=44100","-filter_complex","[1:a]volume=0.012[bg];[0:a][bg]amix=inputs=2:duration=first:dropout_transition=2[a]","-map","0:v","-map","[a]","-vf","scale=1080:1920:flags=lanczos","-r","30","-c:v","libx264","-preset","medium","-crf","18","-c:a","aac","-b:a","160k","-movflags","+faststart",str(out)])
+        run(["ffmpeg","-y","-f","concat","-safe","0","-i",str(concat),"-f","lavfi","-i","sine=frequency=330:sample_rate=44100","-filter_complex","[1:a]volume=0.012[bg];[0:a][bg]amix=inputs=2:duration=first:dropout_transition=2[a]","-map","0:v","-map","[a]","-vf","scale=1080:1920:flags=lanczos","-r","30","-c:v","libx264","-preset","slow","-crf","17","-c:a","aac","-b:a","160k","-movflags","+faststart",str(out)])
     print(f"VIDEO_CREATED={out}")
 if __name__=="__main__": main()
