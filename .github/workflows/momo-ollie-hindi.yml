@@ -1,10 +1,6 @@
 name: BrambleBop Momo and Ollie Hindi Long Cartoon
 on:
   workflow_dispatch:
-  push:
-    paths:
-      - ".github/workflows/momo-ollie-hindi.yml"
-      - "automation/render_momo_ollie.py"
 permissions:
   contents: read
 concurrency:
@@ -52,20 +48,6 @@ jobs:
           assert duration >= 540, duration
           assert size < 48*1024*1024, f"Telegram delivery size limit exceeded: {size} bytes"
           print(f"LONG_EPISODE_QC=PASS duration={duration:.1f}s size={size}")
-          PY
-      - name: Send finished MP4 to Telegram for approval
-        env:
-          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
-          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
-        run: |
-          test -n "$TELEGRAM_BOT_TOKEN" || (echo "Missing TELEGRAM_BOT_TOKEN repository secret" && exit 1)
-          test -n "$TELEGRAM_CHAT_ID" || (echo "Missing TELEGRAM_CHAT_ID repository secret" && exit 1)
-          curl --fail-with-body --silent --show-error -F "chat_id=$TELEGRAM_CHAT_ID" -F "caption=🎬 BrambleBop — नया 9+ मिनट का हिंदी कार्टून तैयार है! कृपया पूरा वीडियो देखकर approval दें।" -F "supports_streaming=true" -F "video=@output/bramblebop-garden-adventure-hindi.mp4;type=video/mp4" "https://api.telegram.org/bot$TELEGRAM_BOT_TOKEN/sendVideo" -o output/telegram-response.json
-          python - <<'PY'
-          import json
-          r=json.load(open("output/telegram-response.json"))
-          assert r.get("ok") is True, r
-          print("TELEGRAM_DELIVERY=PASS")
           PY
       - name: Save rendered video and QC report
         uses: actions/upload-artifact@v4
