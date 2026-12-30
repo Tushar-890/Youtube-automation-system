@@ -54,6 +54,12 @@ def character(d,kind,x,ground,s=1.0,phase=0.0,speaking=False,action="idle"):
         # large pear-shaped torso and belly patch
         d.ellipse((x-104*s,y-205*s,x+104*s,y+12*s),fill=brown,outline=dark,width=5)
         d.ellipse((x-65*s,y-166*s,x+65*s,y-22*s),fill=cream,outline=(197,158,112),width=2)
+        # soft fur flecks and warm rim highlights for a more dimensional bear
+        for n in range(22):
+            fx=x+((n*37)%170-85)*s; fy=y-190*s+((n*53)%155)*s
+            if abs(fx-x)<96*s:
+                d.ellipse((fx,fy,fx+5*s,fy+3*s),fill=(190,137,94))
+        d.arc((x-100*s,y-205*s,x+100*s,y+10*s),205,330,fill=(211,158,112),width=max(2,int(4*s)))
         # thick arms with rounded paws; one arm lifts in greeting
         arm=math.sin(phase*2*math.pi)*13
         for side in (-1,1):
@@ -95,6 +101,11 @@ def character(d,kind,x,ground,s=1.0,phase=0.0,speaking=False,action="idle"):
         d.ellipse((x+135*s,y-125*s,x+195*s,y-55*s),fill=cream,outline=dark,width=2)
         rr(d,(x-68*s,y-178*s,x+68*s,y+4*s),38*s,fur,dark,4)
         d.ellipse((x-43*s,y-160*s,x+43*s,y-62*s),fill=cream)
+        # layered warm highlights and fine fur strokes on the fox coat
+        d.arc((x-66*s,y-178*s,x+68*s,y+4*s),195,305,fill=(255,177,93),width=max(3,int(6*s)))
+        for n in range(16):
+            fx=x-52*s+(n*29%105)*s; fy=y-165*s+(n*41%115)*s
+            d.line((fx,fy,fx+7*s,fy-5*s),fill=(220,98,39),width=max(1,int(2*s)))
         # feet move opposite each other while walking
         for side in (-1,1):
             lift=max(0,walk*side)*22*s
@@ -139,6 +150,15 @@ def character(d,kind,x,ground,s=1.0,phase=0.0,speaking=False,action="idle"):
         # feet and round body
         d.ellipse((x-75*s,y-185*s,x+75*s,y+8*s),fill=brown,outline=dark,width=4)
         d.ellipse((x-49*s,y-150*s,x+49*s,y-28*s),fill=belly)
+        # layered feather scallops and belly feather grooves
+        for side in (-1,1):
+            for n in range(4):
+                yy=y-165*s+n*24*s
+                xx=x+side*(52+int(n*4))*s
+                d.arc((xx-20*s,yy-15*s,xx+20*s,yy+18*s),15,160,fill=(177,129,92),width=3)
+        for n in range(4):
+            yy=y-135*s+n*25*s
+            d.arc((x-25*s,yy-10*s,x+25*s,yy+20*s),10,170,fill=(211,194,159),width=2)
         for side in (-1,1):
             fx=x+side*37*s
             d.line((fx,y-3*s,fx+side*10*s,y+39*s),fill=(235,164,38),width=9)
