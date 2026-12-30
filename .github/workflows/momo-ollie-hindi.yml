@@ -19,16 +19,23 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-      - name: Install FFmpeg and Hindi fonts
+      - name: Install FFmpeg, Hindi fonts and YouTube uploader
         run: |
           sudo apt-get update
           sudo apt-get install -y ffmpeg fonts-noto-core
           python -m pip install --upgrade pip
-          pip install Pillow edge-tts
+          pip install Pillow edge-tts google-api-python-client google-auth
       - name: Render vertical Hindi cartoon with free Edge TTS
         run: |
           mkdir -p output
           python automation/render_momo_ollie.py --output output/momo-ollie-hindi.mp4
+          cat > output/momo-ollie-story.json <<'JSON'
+          {
+            "title": "Momo Ka Laal Gubbara | मोमो और ओली की हिंदी कार्टून कहानी",
+            "logline": "मोमो का लाल गुब्बारा हवा में उड़ जाता है। उसका दोस्त ओली उसे ढूँढने और वापस पाने में मदद करता है।",
+            "ending_message": "मुश्किल समय में दोस्त हमेशा मदद करते हैं!"
+          }
+          JSON
       - name: Verify MP4
         run: |
           ffprobe -v error -show_entries format=duration,size:stream=codec_type,width,height -of json output/momo-ollie-hindi.mp4 | tee output/ffprobe.json
@@ -41,11 +48,18 @@ jobs:
           assert int(d["format"]["size"])>100000
           print("VERTICAL_MP4_QC=PASS")
           PY
-      - name: Save video for review
+      - name: Upload Momo and Ollie to BrambleBop as PRIVATE
+        id: upload
+        env:
+          YOUTUBE_TOKEN_JSON: ${{ secrets.YOUTUBE_TOKEN_JSON }}
+        run: |
+          python automation/upload_youtube.py output/momo-ollie-hindi.mp4 --privacy private --story output/momo-ollie-story.json
+      - name: Save video and upload details for review
         uses: actions/upload-artifact@v4
         with:
           name: bramblebop-momo-ollie-hindi
           path: |
             output/momo-ollie-hindi.mp4
+            output/momo-ollie-story.json
             output/ffprobe.json
           retention-days: 7
