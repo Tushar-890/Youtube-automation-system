@@ -96,3 +96,5 @@ jobs:
             output/full-ffprobe.json
             output/short-ffprobe.json
           retention-days: 7
+
+# Triggered again after the workflow is registered on the default branch.
