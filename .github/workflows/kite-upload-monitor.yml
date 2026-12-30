@@ -1,158 +1,74 @@
-name: BrambleBop Kite Upload Monitor
+name: BrambleBop Approved Kite Short - Public Upload
 
 on:
-  workflow_dispatch:
-  push:
-    paths:
-      - ".github/workflows/kite-upload-monitor.yml"
+  # One-time retry: 31 Dec 2026 at 08:00 UTC = 1:30 PM India time.
   schedule:
-    # Retry the channel upload allowance every 2 hours.
-    - cron: "0 */2 * * *"
+    - cron: "0 8 31 12 *"
 
 permissions:
   contents: read
   actions: read
 
 concurrency:
-  group: bramblebop-kite-upload-monitor
+  group: bramblebop-approved-kite-public-upload
   cancel-in-progress: false
 
 jobs:
-  retry-upload:
+  upload-approved-short:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - name: Check out upload script
+        uses: actions/checkout@v4
 
-      - name: Send Telegram test immediately
-        if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
-        env:
-          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
-          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
-        run: |
-          if [ -z "$TELEGRAM_BOT_TOKEN" ] || [ -z "$TELEGRAM_CHAT_ID" ]; then
-            echo "::error::Telegram test not sent: TELEGRAM_BOT_TOKEN or TELEGRAM_CHAT_ID repository secret is missing."
-            exit 1
-          fi
-          curl --fail --silent --show-error -X POST "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage" --data-urlencode "chat_id=${TELEGRAM_CHAT_ID}" --data-urlencode "text=TEST: BrambleBop Telegram notifications are connected. This is a test message from the upload monitor."
+      - name: Download the already-approved Kite Rescue short
+        uses: actions/download-artifact@v4
+        with:
+          name: bramblebop-kite-rescue-ready-to-upload
+          path: output
+          repository: Tushar-890/Youtube-automation-system
+          run-id: 52696921745
+          github-token: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Check whether this video was already uploaded
-        id: prior
-        env:
-          GH_TOKEN: ${{ github.token }}
-          CURRENT_RUN_ID: ${{ github.run_id }}
-          CURRENT_SHA: ${{ github.sha }}
+      - name: Verify approved short file and metadata
         run: |
           set -euo pipefail
-          RUNS="$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/kite-upload-monitor.yml/runs?per_page=100")"
-          if echo "$RUNS" | python -c 'import json,sys,os; d=json.load(sys.stdin); current=int(os.environ["CURRENT_RUN_ID"]); sys.exit(0 if any(r.get("conclusion")=="success" and r.get("head_sha")==os.environ["CURRENT_SHA"] and r.get("id") != current for r in d.get("workflow_runs",[])) else 1)'; then
-            echo "already_uploaded=true" >> "$GITHUB_OUTPUT"
-            echo "A previous monitor run completed successfully; no duplicate upload will be made."
-          else
-            echo "already_uploaded=false" >> "$GITHUB_OUTPUT"
-          fi
-
-      - name: Install rendering and upload dependencies
-        if: steps.prior.outputs.already_uploaded != 'true'
-        run: |
+          test -s output/momo-ollie-hindi.mp4
+          test -s output/momo-ollie-story.json
           sudo apt-get update
-          sudo apt-get install -y ffmpeg fonts-noto-core
-          python -m pip install --upgrade pip
-          pip install Pillow edge-tts google-api-python-client google-auth
-
-      - name: Render the latest Kite Rescue video
-        if: steps.prior.outputs.already_uploaded != 'true'
-        run: |
-          mkdir -p output
-          python automation/render_momo_ollie.py --output output/momo-ollie-hindi.mp4
-          cat > output/momo-ollie-story.json <<'JSON'
-          {
-            "title": "The Great Kite Rescue | मोमो और दोस्तों की पतंग बचाओ",
-            "logline": "मोमो की पतंग उड़ जाती है। ओली आसमान में उड़कर उसे ढूँढता है और गोलू मिलकर पतंग वापस लाने में मदद करता है।",
-            "characters": ["Momo the fox", "Ollie the owl", "Golu the bear"],
-            "ending_message": "मिलकर काम करने से मुश्किल काम भी आसान हो जाता है!"
-          }
-          JSON
-
-      - name: Verify MP4
-        if: steps.prior.outputs.already_uploaded != 'true'
-        run: |
+          sudo apt-get install -y ffmpeg
           ffprobe -v error -show_entries format=duration,size:stream=codec_type,width,height -of json output/momo-ollie-hindi.mp4 | tee output/ffprobe.json
           python - <<'PY'
           import json
           d=json.load(open("output/ffprobe.json"))
           v=next(s for s in d["streams"] if s["codec_type"]=="video")
-          assert (v["width"],v["height"])==(1080,1920), v
+          duration=float(d["format"]["duration"])
+          assert (v["width"],v["height"]) == (1080,1920), v
+          assert 60 <= duration <= 180, duration
           assert any(s["codec_type"]=="audio" for s in d["streams"])
-          assert int(d["format"]["size"])>100000
-          print("VERTICAL_MP4_QC=PASS")
+          print(f"APPROVED_KITE_SHORT_QC=PASS duration={duration:.2f}s")
           PY
 
-      - name: Send finished video to Telegram for your review
-        if: steps.prior.outputs.already_uploaded != 'true'
+      - name: Install YouTube upload dependencies
+        run: pip install google-api-python-client google-auth
+
+      - name: Publish approved Kite Rescue Short publicly
+        id: upload
+        env:
+          YOUTUBE_TOKEN_JSON: ${{ secrets.YOUTUBE_TOKEN_JSON }}
+        run: |
+          set -euo pipefail
+          python automation/upload_youtube.py output/momo-ollie-hindi.mp4 --privacy public --story output/momo-ollie-story.json 2>&1 | tee output/upload.log
+
+      - name: Notify only after confirmed public upload
+        if: success() && steps.upload.outcome == 'success'
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
         run: |
           set -euo pipefail
-          test -n "$TELEGRAM_BOT_TOKEN" || { echo "::error::TELEGRAM_BOT_TOKEN is missing"; exit 1; }
-          test -n "$TELEGRAM_CHAT_ID" || { echo "::error::TELEGRAM_CHAT_ID is missing"; exit 1; }
-          RESPONSE="$(curl --fail --silent --show-error -X POST "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendVideo" -F "chat_id=${TELEGRAM_CHAT_ID}" -F "video=@output/momo-ollie-hindi.mp4" -F "caption=🐻 BrambleBop test episode: The Great Kite Rescue. Please review the video and tell me whether it is approved.")"
-          echo "$RESPONSE" | python -c 'import json,sys; d=json.load(sys.stdin); assert d.get("ok") is True, d; print("TELEGRAM_VIDEO_SENT=true")'
-
-      - name: Try private YouTube upload
-        id: upload
-        if: steps.prior.outputs.already_uploaded != 'true'
-        env:
-          YOUTUBE_TOKEN_JSON: ${{ secrets.YOUTUBE_TOKEN_JSON }}
-        run: |
-          set +e
-          python automation/upload_youtube.py output/momo-ollie-hindi.mp4 --privacy private --story output/momo-ollie-story.json 2>&1 | tee output/upload.log
-          code=${PIPESTATUS[0]}
-          echo "exit_code=$code" >> "$GITHUB_OUTPUT"
-          if [ "$code" -eq 0 ]; then
-            echo "uploaded=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "uploaded=false" >> "$GITHUB_OUTPUT"
-          fi
-          exit "$code"
-
-      - name: Preserve MP4 even if YouTube blocks the upload
-        if: always() && steps.prior.outputs.already_uploaded != 'true'
-        uses: actions/upload-artifact@v4
-        with:
-          name: bramblebop-kite-rescue-ready-to-upload
-          path: |
-            output/momo-ollie-hindi.mp4
-            output/momo-ollie-story.json
-            output/ffprobe.json
-            output/upload.log
-          retention-days: 30
-          if-no-files-found: warn
-
-      - name: Send Telegram test notification
-        if: always() && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
-        continue-on-error: true
-        env:
-          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
-          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
-        run: |
-          if [ -z "$TELEGRAM_BOT_TOKEN" ] || [ -z "$TELEGRAM_CHAT_ID" ]; then
-            echo "::warning::Telegram test could not be sent: TELEGRAM_BOT_TOKEN or TELEGRAM_CHAT_ID repository secret is missing."
-            exit 0
-          fi
-          curl --fail --silent --show-error -X POST "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage" --data-urlencode "chat_id=${TELEGRAM_CHAT_ID}" --data-urlencode "text=TEST: BrambleBop Telegram notifications are connected. This is a test message; the Kite Rescue video will be uploaded automatically when YouTube allows it."
-
-      - name: Notify Telegram when video upload succeeds
-        if: always() && steps.upload.outputs.uploaded == 'true'
-        continue-on-error: true
-        env:
-          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
-          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
-          VIDEO_URL: ${{ steps.upload.outputs.video_url }}
-        run: |
-          if [ -z "$TELEGRAM_BOT_TOKEN" ] || [ -z "$TELEGRAM_CHAT_ID" ]; then
-            echo "::warning::Upload succeeded, but Telegram secrets are missing."
-            exit 0
-          fi
-          curl --fail --silent --show-error -X POST "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage" --data-urlencode "chat_id=${TELEGRAM_CHAT_ID}" --data-urlencode "text=BrambleBop upload succeeded! The Great Kite Rescue is now private on YouTube: ${VIDEO_URL}"
+          VIDEO_ID="$(sed -n 's/^Video ID: //p' output/upload.log | tail -n 1)"
+          test -n "$VIDEO_ID"
+          VIDEO_URL="https://www.youtube.com/watch?v=$VIDEO_ID"
+          RESPONSE="$(curl --fail --silent --show-error -X POST "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage" --data-urlencode "chat_id=${TELEGRAM_CHAT_ID}" --data-urlencode "text=✅ BrambleBop Short is now PUBLIC on YouTube: ${VIDEO_URL}")"
+          echo "$RESPONSE" | python -c 'import json,sys; d=json.load(sys.stdin); assert d.get("ok") is True, d'
