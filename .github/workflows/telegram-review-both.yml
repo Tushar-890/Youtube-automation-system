@@ -4,6 +4,7 @@ on:
   push:
     paths:
       - ".github/workflows/telegram-review-both.yml"
+      - "automation/render_story_video.py"
   workflow_dispatch:
     inputs:
       theme:
