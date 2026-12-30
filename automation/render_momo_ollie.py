@@ -7,7 +7,7 @@ from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont
 import edge_tts
 
-W,H,FPS=720,1280,18
+W,H,FPS=720,1280,10
 LINES=[
 ("Narrator","सुबह-सुबह मोमो अपने रंग-बिरंगे बगीचे में नई पतंग लेकर आई।","hi-IN-SwaraNeural","momo"),
 ("Momo","वाह! आज मेरी पतंग सबसे ऊँची उड़ेगी!","hi-IN-SwaraNeural","momo"),
