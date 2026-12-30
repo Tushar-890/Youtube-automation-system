@@ -9,15 +9,19 @@ import edge_tts
 
 W,H,FPS=720,1280,18
 LINES=[
-("Narrator","एक हरे-भरे बगीचे में मोमो नाम की नन्ही लोमड़ी खेल रही थी।","hi-IN-SwaraNeural","garden"),
-("Momo","अरे वाह! मेरा लाल गुब्बारा कितना सुंदर है!","hi-IN-SwaraNeural","garden"),
-("Narrator","तभी अचानक तेज़ हवा चली और गुब्बारा उड़ गया!","hi-IN-MadhurNeural","fly"),
-("Momo","अरे नहीं! मेरा गुब्बारा! ओली! मेरी मदद करो!","hi-IN-SwaraNeural","fly"),
-("Ollie","अरे-अरे, घबराओ मत। मैं हूँ ना!","hi-IN-MadhurNeural","help"),
-("Narrator","ओली ने आसमान देखा और मोमो को गुब्बारे तक पहुँचने का रास्ता दिखाया।","hi-IN-MadhurNeural","help"),
-("Ollie","अब धीरे से... पकड़ लिया!","hi-IN-MadhurNeural","catch"),
-("Momo","येय! धन्यवाद ओली!","hi-IN-SwaraNeural","catch"),
-("Narrator","उस दिन मोमो ने सीखा—मुश्किल समय में दोस्त हमेशा मदद करते हैं!","hi-IN-MadhurNeural","end"),
+("Narrator","सुबह-सुबह मोमो अपने रंग-बिरंगे बगीचे में नई पतंग लेकर आई।","hi-IN-SwaraNeural","momo"),
+("Momo","वाह! आज मेरी पतंग सबसे ऊँची उड़ेगी!","hi-IN-SwaraNeural","momo"),
+("Narrator","तभी एक शरारती हवा का झोंका आया और पतंग दूर उड़ने लगी।","hi-IN-MadhurNeural","kite"),
+("Momo","अरे! मेरी पतंग! कोई मेरी मदद करो!","hi-IN-SwaraNeural","kite"),
+("Narrator","पास के पेड़ पर ओली उल्लू आराम कर रहा था। उसने मोमो की आवाज़ सुनी।","hi-IN-MadhurNeural","ollie"),
+("Ollie","रुको मोमो! मैं आसमान से देखकर आता हूँ!","hi-IN-MadhurNeural","flight"),
+("Narrator","ओली ने अपने पंख फैलाए और नीले आसमान में उड़ चला। वह पतंग के पीछे-पीछे गया।","hi-IN-MadhurNeural","flight"),
+("Ollie","पतंग उस बड़े पेड़ की डाल में फँसी है!","hi-IN-MadhurNeural","tree"),
+("Narrator","तभी वहाँ गोलू भालू आया। उसने एक मजबूत सीढ़ी उठाई।","hi-IN-MadhurNeural","golu"),
+("Golu","दोस्तों, मैं आ गया! चलो मिलकर पतंग उतारते हैं!","hi-IN-MadhurNeural","golu"),
+("Narrator","गोलू ने सीढ़ी पकड़ी, ओली ने रास्ता दिखाया और मोमो ने पतंग की डोर खींची।","hi-IN-MadhurNeural","rescue"),
+("Momo","येय! मेरी पतंग वापस मिल गई!","hi-IN-SwaraNeural","rescue"),
+("Narrator","तीनों दोस्त हँस पड़े। मिलकर काम करने से मुश्किल काम भी आसान हो जाता है!","hi-IN-MadhurNeural","end"),
 ]
 def font(size):
     for p in ["/usr/share/fonts/truetype/noto/NotoSansDevanagari-Regular.ttf","/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"]:
@@ -28,10 +32,29 @@ def rr(d,b,r,fill,outline=None,w=2): d.rounded_rectangle(b,radius=r,fill=fill,ou
 def character(d,kind,x,ground,s=1.0,phase=0.0,speaking=False,action="idle"):
     bob=math.sin(phase*2*math.pi)*7
     if action=="jump": bob-=abs(math.sin(phase*math.pi))*52
+    if action=="fly": bob-=95+abs(math.sin(phase*math.pi*2))*25
     y=ground+bob
     walk=math.sin(phase*2*math.pi)
     fur=(239,119,49); dark=(125,58,29); cream=(255,225,190)
-    if kind=="Momo":
+    if kind=="Golu":
+        brown=(151,103,66); dark=(83,55,37); cream=(245,218,174)
+        d.ellipse((x-85*s,y-165*s,x+85*s,y+8*s),fill=brown,outline=dark,width=4)
+        d.ellipse((x-55*s,y-145*s,x+55*s,y-25*s),fill=cream)
+        for side in (-1,1):
+            fx=x+side*42*s
+            d.line((fx,y-12*s,fx+side*8*s,y+40*s),fill=dark,width=12)
+            d.ellipse((fx-20*s,y+30*s,fx+20*s,y+52*s),fill=dark)
+        arm=math.sin(phase*2*math.pi)*18
+        for side in (-1,1):
+            d.line((x+side*68*s,y-125*s,x+side*(105+arm/4)*s,y-65*s,x+side*(115+arm/3)*s,y-25*s),fill=brown,width=max(12,int(25*s)))
+        d.ellipse((x-90*s,y-330*s,x+90*s,y-150*s),fill=brown,outline=dark,width=4)
+        d.ellipse((x-60*s,y-285*s,x-8*s,y-230*s),fill=(255,255,245),outline=dark,width=3)
+        d.ellipse((x+8*s,y-285*s,x+60*s,y-230*s),fill=(255,255,245),outline=dark,width=3)
+        for ex in (x-34*s,x+34*s): d.ellipse((ex-7*s,y-275*s,ex+7*s,y-248*s),fill=(35,30,25))
+        d.ellipse((x-13*s,y-225*s,x+13*s,y-207*s),fill=(45,35,30))
+        if speaking: d.ellipse((x-12*s,y-195*s,x+12*s,y-174*s),fill=(85,35,30))
+        else: d.arc((x-18*s,y-200*s,x+18*s,y-175*s),0,180,fill=dark,width=3)
+    elif kind=="Momo":
         # fluffy tail, body, swinging arms and stepping feet
         d.ellipse((x+35*s,y-145*s,x+190*s,y-45*s),fill=fur,outline=dark,width=4)
         d.ellipse((x+135*s,y-125*s,x+195*s,y-55*s),fill=cream,outline=dark,width=2)
@@ -141,39 +164,59 @@ def background(d,scene,phase):
 def frame(path,speaker,scene,caption,p,mouth):
     im=Image.new("RGB",(W,H)); d=ImageDraw.Draw(im)
     background(d,scene,p)
-    # story-driven blocking: the characters move, turn, reach and celebrate
-    mx=205; ox=520; mg=865; og=865; ma="idle"; oa="idle"
-    if scene=="garden":
-        mx=205+int(20*math.sin(p*2*math.pi)); ma="wave" if speaker=="Momo" else "idle"
-        balloon(d,300+int(30*math.sin(p*math.pi)),490-35*math.sin(p*math.pi),p)
-    elif scene=="fly":
-        mx=205+int(125*p); mg=865-abs(math.sin(p*math.pi))*18; ma="reach"
-        balloon(d,400+int(210*p),480-int(210*p),p)
-    elif scene=="help":
-        mx=320; ox=520-int(65*p); ma="reach"; oa="wave"
-        balloon(d,600-int(80*p),270-int(20*p),p)
-    elif scene=="catch":
-        mx=300+int(25*p); ox=475-int(15*p); ma="jump" if speaker=="Momo" else "reach"
-        oa="reach" if speaker=="Ollie" else "jump"
-        balloon(d,420-int(110*p),270+int(160*p),p)
+    if scene in ("kite","flight","tree","golu","rescue","end"):
+        if scene=="kite": kx=350+int(280*p); ky=430-int(190*p)
+        elif scene=="flight": kx=570-int(110*p); ky=210+int(60*math.sin(p*math.pi))
+        else: kx=570; ky=260
+        d.polygon([(kx,ky-48),(kx+38,ky),(kx,ky+48),(kx-38,ky)],fill=(255,80,105),outline=(125,40,65))
+        d.line((kx,ky-48,kx,ky+48),fill=(255,235,190),width=3)
+        d.line((kx-38,ky,kx+38,ky),fill=(255,235,190),width=3)
+        for n in range(5):
+            tx=kx+int(24*math.sin(p*7+n)); ty=ky+60+n*27
+            d.ellipse((tx-5,ty-5,tx+5,ty+5),fill=[(255,220,75),(80,190,235),(255,255,255)][n%3])
+    mx=190; mg=875; ox=520; og=875; gx=520; gg=875
+    show_momo=True; show_ollie=scene in ("ollie","flight","tree","golu","rescue","end")
+    show_golu=scene in ("golu","rescue","end")
+    ma="idle"; oa="idle"; ga="idle"
+    if scene=="momo":
+        mx=220+int(18*math.sin(p*2*math.pi)); ma="wave" if speaker=="Momo" else "idle"
+        d.line((mx+80,650,360,420),fill=(65,65,75),width=3)
+    elif scene=="kite":
+        mx=205+int(70*p); ma="reach"
+        d.line((mx+65,655,350+int(280*p),430-int(190*p)),fill=(70,65,75),width=3)
+        for n in range(6):
+            xx=100+n*23+int(18*math.sin(p*9+n)); yy=400+n*45
+            d.arc((xx,yy,xx+40,yy+22),190,330,fill=(255,255,255),width=4)
+    elif scene=="ollie":
+        mx=225; ox=535; oa="wave"
+    elif scene=="flight":
+        mx=185; ox=360+int(160*p); og=520-int(260*math.sin(p*math.pi/2)); oa="fly"
+        for n in range(7):
+            yy=300+n*55; xx=(int(40+n*93-260*p))%700
+            d.line((xx,yy,xx+70,yy-18),fill=(245,255,255),width=5)
+    elif scene=="tree":
+        mx=190; ox=500; og=620; oa="point"
+    elif scene=="golu":
+        mx=185; ox=520; gx=430; ga="wave"
+    elif scene=="rescue":
+        mx=235; ox=480; gx=625; ga="hold"; oa="point"; ma="reach"
+        d.line((gx-40,880,570,360),fill=(145,91,49),width=13)
+        d.line((gx+20,880,630,360),fill=(145,91,49),width=13)
+        for n in range(6):
+            yy=820-n*80
+            d.line((gx-30+n*13,yy,gx+22+n*13,yy-2),fill=(235,192,115),width=8)
     elif scene=="end":
-        mx=285; ox=465; ma="jump"; oa="jump"
-        balloon(d,380,350,p)
-    # ground shadows
-    for x in (mx,ox): d.ellipse((x-85,865,x+85,900),fill=(76,145,76))
-    character(d,"Momo",mx,mg,1.0,p,mouth and speaker=="Momo",ma)
-    character(d,"Ollie",ox,og,.96,p,mouth and speaker=="Ollie",oa)
-    # subtle action accents
-    if scene=="fly" and p>.25:
-        for n in range(3):
-            xx=mx-115-n*22; yy=690+n*28
-            d.arc((xx,yy,xx+45,yy+20),190,330,fill=(255,255,255),width=3)
-    # title banner
+        mx=235; ox=430; gx=605; ma=oa=ga="jump"
+    if show_momo: d.ellipse((mx-80,875,mx+80,905),fill=(75,145,78))
+    if show_ollie and scene!="flight": d.ellipse((ox-70,875,ox+70,905),fill=(75,145,78))
+    if show_golu: d.ellipse((gx-85,875,gx+85,905),fill=(75,145,78))
+    if show_momo: character(d,"Momo",mx,mg,1.0,p,mouth and speaker=="Momo",ma)
+    if show_ollie: character(d,"Ollie",ox,og,.92,p,mouth and speaker=="Ollie",oa)
+    if show_golu: character(d,"Golu",gx,gg,1.05,p,mouth and speaker=="Golu",ga)
     rr(d,(24,24,696,105),22,(255,255,255),(72,103,138),3)
-    d.text((48,43),"मोमो और ओली का लाल गुब्बारा",font=FONTS[30],fill=(48,64,100),stroke_width=0)
-    # captions in high-contrast panel
+    d.text((48,43),"मोमो और दोस्तों की पतंग बचाओ!",font=FONTS[30],fill=(48,64,100))
     rr(d,(26,1030,694,1245),30,(255,255,255),(65,96,132),4)
-    label={"Momo":"मोमो 🦊","Ollie":"ओली 🦉","Narrator":"कहानी सुनिए"}.get(speaker,"कहानी सुनिए")
+    label={"Momo":"मोमो 🦊","Ollie":"ओली 🦉","Golu":"गोलू 🐻","Narrator":"कहानी सुनिए"}.get(speaker,"कहानी सुनिए")
     d.text((52,1050),label,font=FONTS[25],fill=(118,65,145))
     words=caption.split(); rows=[]; row=""
     for word in words:
