@@ -1,0 +1,47 @@
+name: BrambleBop Momo and Ollie Hindi Cartoon
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: bramblebop-momo-ollie
+  cancel-in-progress: false
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install FFmpeg and Hindi fonts
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg fonts-noto-core
+          python -m pip install --upgrade pip
+          pip install Pillow edge-tts
+      - name: Render vertical Hindi cartoon with free Edge TTS
+        run: |
+          mkdir -p output
+          python automation/render_momo_ollie.py --output output/momo-ollie-hindi.mp4
+      - name: Verify MP4
+        run: |
+          ffprobe -v error -show_entries format=duration,size:stream=codec_type,width,height -of json output/momo-ollie-hindi.mp4 | tee output/ffprobe.json
+          python - <<'PY'
+          import json
+          d=json.load(open("output/ffprobe.json"))
+          v=next(s for s in d["streams"] if s["codec_type"]=="video")
+          assert (v["width"],v["height"])==(720,1280), v
+          assert any(s["codec_type"]=="audio" for s in d["streams"])
+          assert int(d["format"]["size"])>100000
+          print("VERTICAL_MP4_QC=PASS")
+          PY
+      - name: Save video for review
+        uses: actions/upload-artifact@v4
+        with:
+          name: bramblebop-momo-ollie-hindi
+          path: |
+            output/momo-ollie-hindi.mp4
+            output/ffprobe.json
+          retention-days: 7
