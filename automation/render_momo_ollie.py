@@ -37,23 +37,58 @@ def character(d,kind,x,ground,s=1.0,phase=0.0,speaking=False,action="idle"):
     walk=math.sin(phase*2*math.pi)
     fur=(239,119,49); dark=(125,58,29); cream=(255,225,190)
     if kind=="Golu":
-        brown=(151,103,66); dark=(83,55,37); cream=(245,218,174)
-        d.ellipse((x-85*s,y-165*s,x+85*s,y+8*s),fill=brown,outline=dark,width=4)
-        d.ellipse((x-55*s,y-145*s,x+55*s,y-25*s),fill=cream)
+        # A clearly bear-shaped cub: broad shoulders, round ears, short muzzle,
+        # heavy paws, visible toes and a warm oval belly.
+        brown=(139,88,54); mid=(166,111,70); dark=(75,43,29)
+        cream=(239,207,158); muzzle=(248,225,190)
+        step=math.sin(phase*2*math.pi)
+        # short sturdy legs and broad feet
         for side in (-1,1):
-            fx=x+side*42*s
-            d.line((fx,y-12*s,fx+side*8*s,y+40*s),fill=dark,width=12)
-            d.ellipse((fx-20*s,y+30*s,fx+20*s,y+52*s),fill=dark)
-        arm=math.sin(phase*2*math.pi)*18
+            fx=x+side*43*s
+            lift=max(0,step*side)*8*s if action in ("walk","wave") else 0
+            d.rounded_rectangle((fx-24*s,y-58*s-lift,fx+25*s,y+32*s-lift),radius=18*s,fill=mid,outline=dark,width=3)
+            d.ellipse((fx-35*s,y+12*s-lift,fx+38*s,y+55*s-lift),fill=brown,outline=dark,width=3)
+            for toe in (-1,0,1):
+                tx=fx+toe*15*s
+                d.arc((tx-10*s,y+25*s-lift,tx+10*s,y+44*s-lift),0,160,fill=cream,width=2)
+        # large pear-shaped torso and belly patch
+        d.ellipse((x-104*s,y-205*s,x+104*s,y+12*s),fill=brown,outline=dark,width=5)
+        d.ellipse((x-65*s,y-166*s,x+65*s,y-22*s),fill=cream,outline=(197,158,112),width=2)
+        # thick arms with rounded paws; one arm lifts in greeting
+        arm=math.sin(phase*2*math.pi)*13
         for side in (-1,1):
-            d.line((x+side*68*s,y-125*s,x+side*(105+arm/4)*s,y-65*s,x+side*(115+arm/3)*s,y-25*s),fill=brown,width=max(12,int(25*s)))
-        d.ellipse((x-90*s,y-330*s,x+90*s,y-150*s),fill=brown,outline=dark,width=4)
-        d.ellipse((x-60*s,y-285*s,x-8*s,y-230*s),fill=(255,255,245),outline=dark,width=3)
-        d.ellipse((x+8*s,y-285*s,x+60*s,y-230*s),fill=(255,255,245),outline=dark,width=3)
-        for ex in (x-34*s,x+34*s): d.ellipse((ex-7*s,y-275*s,ex+7*s,y-248*s),fill=(35,30,25))
-        d.ellipse((x-13*s,y-225*s,x+13*s,y-207*s),fill=(45,35,30))
-        if speaking: d.ellipse((x-12*s,y-195*s,x+12*s,y-174*s),fill=(85,35,30))
-        else: d.arc((x-18*s,y-200*s,x+18*s,y-175*s),0,180,fill=dark,width=3)
+            shoulder=(x+side*78*s,y-160*s)
+            if action=="wave" and side==-1:
+                elbow=(x-124*s,y-205*s+arm); paw=(x-132*s,y-270*s+arm)
+            elif action=="hold":
+                elbow=(x+side*119*s,y-110*s); paw=(x+side*128*s,y-65*s)
+            else:
+                elbow=(x+side*119*s,y-112*s+arm); paw=(x+side*116*s,y-60*s+arm)
+            d.line((shoulder,elbow,paw),fill=brown,width=max(25,int(39*s)),joint="curve")
+            d.ellipse((paw[0]-22*s,paw[1]-20*s,paw[0]+22*s,paw[1]+20*s),fill=mid,outline=dark,width=3)
+            for toe in (-1,0,1):
+                d.ellipse((paw[0]+toe*10*s-4*s,paw[1]+7*s,paw[0]+toe*10*s+4*s,paw[1]+13*s),fill=cream)
+        # oversized round head, unmistakable circular ears
+        d.ellipse((x-93*s,y-366*s,x-35*s,y-305*s),fill=mid,outline=dark,width=4)
+        d.ellipse((x+35*s,y-366*s,x+93*s,y-305*s),fill=mid,outline=dark,width=4)
+        d.ellipse((x-91*s,y-345*s,x+91*s,y-165*s),fill=mid,outline=dark,width=5)
+        d.ellipse((x-68*s,y-315*s,x+68*s,y-190*s),fill=brown)
+        # eye patches, bright eyes and brows
+        for side in (-1,1):
+            ex=x+side*34*s
+            d.ellipse((ex-23*s,y-294*s,ex+23*s,y-247*s),fill=(255,247,222),outline=dark,width=2)
+            d.ellipse((ex-8*s,y-285*s,ex+8*s,y-257*s),fill=(35,27,22))
+            d.ellipse((ex-5*s,y-282*s,ex,y-274*s),fill="white")
+            d.arc((ex-23*s,y-310*s,ex+18*s,y-286*s),190,330,fill=dark,width=4)
+        # protruding cream muzzle and dark rounded nose
+        d.ellipse((x-43*s,y-245*s,x+43*s,y-197*s),fill=muzzle,outline=dark,width=2)
+        d.ellipse((x-14*s,y-239*s,x+14*s,y-220*s),fill=dark)
+        d.line((x,y-220*s,x,y-207*s),fill=dark,width=2)
+        if speaking: d.ellipse((x-13*s,y-207*s,x+13*s,y-187*s),fill=(91,35,35),outline=dark,width=2)
+        else: d.arc((x-16*s,y-211*s,x+16*s,y-190*s),0,180,fill=dark,width=3)
+        # small cheek highlights
+        d.ellipse((x-68*s,y-237*s,x-48*s,y-224*s),fill=(218,143,112))
+        d.ellipse((x+48*s,y-237*s,x+68*s,y-224*s),fill=(218,143,112))
     elif kind=="Momo":
         # fluffy tail, body, swinging arms and stepping feet
         d.ellipse((x+35*s,y-145*s,x+190*s,y-45*s),fill=fur,outline=dark,width=4)
@@ -134,46 +169,108 @@ def balloon(d,x,y,phase,scale=1):
     d.ellipse((x-23*scale,y-32*scale,x-7*scale,y-15*scale),fill=(255,180,185))
     d.polygon([(x-9*scale,y+45*scale),(x+9*scale,y+45*scale),(x,y+60*scale)],fill=(190,30,45))
 def background(d,scene,phase):
-    d.rectangle((0,0,W,H),fill=(137,211,249))
-    # drifting clouds
-    for cx,cy,r in [(110,190,1),(480,270,.8),(650,130,.6)]:
-        xx=(cx+int(18*math.sin(phase*2*math.pi)))%760
-        d.ellipse((xx-65*r,cy-20*r,xx+10*r,cy+28*r),fill=(255,255,255))
-        d.ellipse((xx-20*r,cy-48*r,xx+55*r,cy+28*r),fill=(255,255,255))
-        d.ellipse((xx+20*r,cy-20*r,xx+85*r,cy+28*r),fill=(255,255,255))
-    d.ellipse((535,65,655,185),fill=(255,224,100))
-    # distant rolling hills
-    d.ellipse((-180,520,450,1060),fill=(135,202,130))
-    d.ellipse((280,490,900,1060),fill=(105,190,116))
-    d.rectangle((0,820,W,H),fill=(105,184,91))
-    # garden path with perspective
-    d.polygon([(250,1280),(475,1280),(420,820),(320,820)],fill=(220,194,145))
-    # tree on left, leafy canopy
-    d.rectangle((25,400,95,880),fill=(123,78,48))
-    for bx,by,br in [(45,370,100),(120,420,90),(10,470,80),(120,320,75)]:
-        d.ellipse((bx-br/2,by-br/2,bx+br/2,by+br/2),fill=(54,145,78),outline=(43,120,67),width=3)
-    # bushes and flowers
-    for x in range(20,710,85):
-        d.ellipse((x,825,x+78,915),fill=(57,145,75))
-        d.ellipse((x+27,850,x+42,865),fill=(255,220,75))
-        d.ellipse((x+23,862,x+47,886),fill=(255,240,180))
-    # butterflies
-    fx=130+int(30*math.sin(phase*2*math.pi))
-    d.ellipse((fx-13,630,fx,648),fill=(255,180,80)); d.ellipse((fx,630,fx+13,648),fill=(255,180,80))
-    d.line((fx,640,fx,660),fill=(55,55,55),width=2)
+    # Layered, gently moving garden environment with foreground detail and parallax.
+    sky_top=(103,190,239); sky_low=(211,238,249)
+    for yy in range(H):
+        t=yy/H
+        col=tuple(int(sky_top[i]*(1-t)+sky_low[i]*t) for i in range(3))
+        d.line((0,yy,W,yy),fill=col)
+    # warm sun glow and sun rays
+    for rad,alpha in [(94,18),(76,28),(58,45)]:
+        d.ellipse((570-rad,92-rad,570+rad,92+rad),fill=(255,239,163))
+    d.ellipse((585,62,655,132),fill=(255,224,105),outline=(255,247,195),width=4)
+    for a in range(0,360,30):
+        ang=math.radians(a); x1=620+math.cos(ang)*48; y1=97+math.sin(ang)*48
+        x2=620+math.cos(ang)*67; y2=97+math.sin(ang)*67
+        d.line((x1,y1,x2,y2),fill=(255,235,155),width=3)
+    # clouds drift at different speeds for a subtle parallax effect
+    for idx,(cx,cy,r,speed) in enumerate([(95,180,1.0,1),(385,275,.72,-1),(660,205,.58,1),(265,110,.48,-1)]):
+        xx=(cx+int((22+idx*7)*math.sin(phase*2*math.pi*speed+idx)))%820-50
+        d.ellipse((xx-65*r,cy-18*r,xx+8*r,cy+35*r),fill=(255,255,255))
+        d.ellipse((xx-30*r,cy-48*r,xx+48*r,cy+35*r),fill=(255,255,255))
+        d.ellipse((xx+10*r,cy-25*r,xx+85*r,cy+35*r),fill=(255,255,255))
+        d.line((xx-35*r,cy+30*r,xx+55*r,cy+30*r),fill=(232,245,250),width=2)
+    # distant blue-green mountain silhouettes
+    d.polygon([(0,610),(105,420),(195,555),(300,390),(430,575),(555,430),(720,600),(720,900),(0,900)],fill=(151,198,183))
+    d.polygon([(0,665),(150,505),(255,635),(390,485),(525,640),(650,500),(720,590),(720,920),(0,920)],fill=(119,181,135))
+    # rolling meadow and layered grass bands
+    d.ellipse((-210,555,480,1120),fill=(145,207,126))
+    d.ellipse((245,555,940,1110),fill=(113,193,111))
+    d.rectangle((0,825,W,H),fill=(95,174,85))
+    d.polygon([(0,930),(160,860),(320,930),(480,865),(720,920),(720,1280),(0,1280)],fill=(108,185,91))
+    # distant wooden fence, posts and rails
+    for xx in range(-10,760,92):
+        d.rectangle((xx,695,xx+13,850),fill=(174,125,77),outline=(117,78,49),width=2)
+        d.polygon([(xx-3,700),(xx+6,681),(xx+16,700)],fill=(192,145,91))
+    d.rectangle((0,730,720,746),fill=(184,135,86),outline=(125,84,53),width=2)
+    d.rectangle((0,790,720,805),fill=(184,135,86),outline=(125,84,53),width=2)
+    # winding stone path, individual stones and highlights
+    d.polygon([(230,1280),(500,1280),(424,830),(318,830)],fill=(210,190,153))
+    for n in range(8):
+        yy=865+n*55; half=35+n*8
+        d.ellipse((360-half,yy,360+half,yy+18),fill=(225,208,177),outline=(188,165,127),width=2)
+    # left tree: visible trunk grain, branching limbs and layered foliage
+    d.polygon([(34,900),(44,590),(20,420),(60,395),(92,600),(106,900)],fill=(126,79,49),outline=(88,54,35))
+    d.line((62,850,61,600,30,465),fill=(169,116,75),width=7)
+    d.line((72,660,112,535),fill=(169,116,75),width=6)
+    for bx,by,br in [(35,405,105),(112,440,100),(18,500,84),(112,340,88),(55,315,90),(165,405,70)]:
+        d.ellipse((bx-br/2,by-br/2,bx+br/2,by+br/2),fill=(48,139,72),outline=(38,111,59),width=3)
+    # right-side rescue tree; trunk and branch are deliberately visible behind kite
+    d.polygon([(610,910),(626,600),(600,380),(640,365),(675,600),(690,910)],fill=(119,73,45),outline=(79,47,30))
+    d.line((640,690,625,505,548,405),fill=(151,99,61),width=13)
+    d.line((644,600,695,475),fill=(151,99,61),width=10)
+    d.line((635,810,650,570),fill=(174,120,77),width=5)
+    # canopy clusters around the branch
+    for bx,by,br in [(555,375,90),(625,330,105),(690,395,92),(570,470,76),(675,485,82),(630,260,82)]:
+        d.ellipse((bx-br/2,by-br/2,bx+br/2,by+br/2),fill=(48,135,68),outline=(35,105,54),width=3)
+    # leaf highlights and small clusters make the canopy read as foliage, not blobs
+    for n in range(34):
+        xx=(n*47+int(phase*32))%720; yy=300+(n*31)%220
+        if xx>505:
+            d.ellipse((xx,yy,xx+13,yy+7),fill=(91,169,82))
+    # flower beds, varied stems, petals and leaves in foreground
+    for i,xx in enumerate(range(18,710,58)):
+        base=900+(i%3)*22
+        d.ellipse((xx,base,xx+64,base+65),fill=(49,135,66),outline=(39,111,55),width=2)
+        for j in range(2):
+            fx=xx+18+j*25; fy=base+8+(j%2)*18
+            d.line((fx,fy+8,fx-5,fy+31),fill=(38,112,57),width=3)
+            d.ellipse((fx-13,fy-5,fx-2,fy+7),fill=(255,210,75))
+            d.ellipse((fx+1,fy-5,fx+12,fy+7),fill=(255,210,75))
+            d.ellipse((fx-5,fy-12,fx+6,fy),fill=(255,235,135))
+            d.ellipse((fx-5,fy+1,fx+6,fy+13),fill=(255,235,135))
+            d.ellipse((fx-3,fy-3,fx+4,fy+5),fill=(190,93,53))
+    # drifting butterfly and a few grass blades in front
+    fx=140+int(38*math.sin(phase*2*math.pi))
+    d.ellipse((fx-16,620,fx,640),fill=(255,177,73),outline=(165,93,48),width=2)
+    d.ellipse((fx,620,fx+16,640),fill=(255,177,73),outline=(165,93,48),width=2)
+    d.line((fx,638,fx,660),fill=(55,55,55),width=2)
+    for xx in range(0,720,34):
+        d.line((xx,1280,xx-8,1248),fill=(53,135,63),width=3)
+
 def frame(path,speaker,scene,caption,p,mouth):
     im=Image.new("RGB",(W,H)); d=ImageDraw.Draw(im)
     background(d,scene,p)
     if scene in ("kite","flight","tree","golu","rescue","end"):
         if scene=="kite": kx=350+int(280*p); ky=430-int(190*p)
         elif scene=="flight": kx=570-int(110*p); ky=210+int(60*math.sin(p*math.pi))
+        elif scene in ("tree","golu","rescue","end"): kx=570; ky=390
         else: kx=570; ky=260
-        d.polygon([(kx,ky-48),(kx+38,ky),(kx,ky+48),(kx-38,ky)],fill=(255,80,105),outline=(125,40,65))
-        d.line((kx,ky-48,kx,ky+48),fill=(255,235,190),width=3)
-        d.line((kx-38,ky,kx+38,ky),fill=(255,235,190),width=3)
+        # kite is larger and clearly snagged against the rescue tree branch
+        d.polygon([(kx,ky-52),(kx+43,ky),(kx,ky+52),(kx-43,ky)],fill=(245,54,91),outline=(118,28,54))
+        d.polygon([(kx,ky-45),(kx+35,ky),(kx,ky+45)],fill=(255,142,76))
+        d.polygon([(kx,ky+45),(kx-35,ky),(kx,ky-45)],fill=(255,225,91))
+        d.line((kx,ky-52,kx,ky+52),fill=(255,248,213),width=4)
+        d.line((kx-43,ky,kx+43,ky),fill=(255,248,213),width=4)
         for n in range(5):
-            tx=kx+int(24*math.sin(p*7+n)); ty=ky+60+n*27
-            d.ellipse((tx-5,ty-5,tx+5,ty+5),fill=[(255,220,75),(80,190,235),(255,255,255)][n%3])
+            tx=kx+int(20*math.sin(p*5+n)); ty=ky+63+n*23
+            d.ellipse((tx-6,ty-6,tx+6,ty+6),fill=[(255,220,75),(80,190,235),(255,255,255)][n%3])
+        if scene in ("tree","golu","rescue","end"):
+            # visible string wraps around the branch; leaves frame the trapped kite
+            d.line((kx,ky+52,kx-15,ky+105,545,445,530,414),fill=(62,48,44),width=3)
+            d.arc((520,390,565,438),190,350,fill=(255,238,196),width=4)
+            for lx,ly in [(525,385),(548,375),(595,420),(612,445)]:
+                d.ellipse((lx-12,ly-5,lx+12,ly+5),fill=(91,165,76),outline=(44,112,55),width=2)
     mx=190; mg=875; ox=520; og=875; gx=520; gg=875
     show_momo=True; show_ollie=scene in ("ollie","flight","tree","golu","rescue","end")
     show_golu=scene in ("golu","rescue","end")
@@ -200,8 +297,8 @@ def frame(path,speaker,scene,caption,p,mouth):
         mx=185; ox=520; gx=430; ga="wave"
     elif scene=="rescue":
         mx=235; ox=480; gx=625; ga="hold"; oa="point"; ma="reach"
-        d.line((gx-40,880,570,360),fill=(145,91,49),width=13)
-        d.line((gx+20,880,630,360),fill=(145,91,49),width=13)
+        d.line((gx-40,880,570,405),fill=(145,91,49),width=16)
+        d.line((gx+20,880,630,405),fill=(145,91,49),width=16)
         for n in range(6):
             yy=820-n*80
             d.line((gx-30+n*13,yy,gx+22+n*13,yy-2),fill=(235,192,115),width=8)
