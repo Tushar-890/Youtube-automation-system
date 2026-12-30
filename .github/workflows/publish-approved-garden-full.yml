@@ -1,0 +1,74 @@
+name: BrambleBop Approved Garden Full Episode - Public Upload
+
+on:
+  # 31 Dec 2026 at 12:00 UTC = 5:30 PM India time.
+  schedule:
+    - cron: "0 12 31 12 *"
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: bramblebop-approved-garden-public-upload
+  cancel-in-progress: false
+
+jobs:
+  upload-approved-full-episode:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Check out upload script
+        uses: actions/checkout@v4
+
+      - name: Download the already-approved full episode
+        uses: actions/download-artifact@v4
+        with:
+          name: bramblebop-garden-adventure-hindi-review
+          path: output
+          repository: Tushar-890/Youtube-automation-system
+          run-id: 52737535019
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Verify approved full episode
+        run: |
+          set -euo pipefail
+          test -s output/bramblebop-garden-adventure-hindi.mp4
+          test -s output/story.json
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg
+          ffprobe -v error -show_entries format=duration,size:stream=codec_type,width,height -of json output/bramblebop-garden-adventure-hindi.mp4 | tee output/ffprobe-publish.json
+          python - <<'PY'
+          import json
+          d=json.load(open("output/ffprobe-publish.json"))
+          v=next(s for s in d["streams"] if s["codec_type"]=="video")
+          duration=float(d["format"]["duration"])
+          assert (v["width"],v["height"]) == (1080,1920), v
+          assert duration >= 540, duration
+          assert any(s["codec_type"]=="audio" for s in d["streams"])
+          print(f"APPROVED_FULL_EPISODE_QC=PASS duration={duration:.2f}s")
+          PY
+
+      - name: Install YouTube upload dependencies
+        run: pip install google-api-python-client google-auth
+
+      - name: Publish approved full episode publicly
+        id: upload
+        env:
+          YOUTUBE_TOKEN_JSON: ${{ secrets.YOUTUBE_TOKEN_JSON }}
+        run: |
+          set -euo pipefail
+          python automation/upload_youtube.py output/bramblebop-garden-adventure-hindi.mp4 --privacy public --story output/story.json 2>&1 | tee output/upload.log
+
+      - name: Notify only after confirmed public upload
+        if: success() && steps.upload.outcome == 'success'
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: |
+          set -euo pipefail
+          VIDEO_ID="$(sed -n 's/^Video ID: //p' output/upload.log | tail -n 1)"
+          test -n "$VIDEO_ID"
+          VIDEO_URL="https://www.youtube.com/watch?v=$VIDEO_ID"
+          RESPONSE="$(curl --fail --silent --show-error -X POST "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage" --data-urlencode "chat_id=${TELEGRAM_CHAT_ID}" --data-urlencode "text=✅ BrambleBop full episode is now PUBLIC on YouTube: ${VIDEO_URL}")"
+          echo "$RESPONSE" | python -c 'import json,sys; d=json.load(sys.stdin); assert d.get("ok") is True, d'
