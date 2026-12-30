@@ -77,7 +77,6 @@ jobs:
       - name: Try private YouTube upload
         id: upload
         if: steps.prior.outputs.already_uploaded != 'true'
-        continue-on-error: true
         env:
           YOUTUBE_TOKEN_JSON: ${{ secrets.YOUTUBE_TOKEN_JSON }}
         run: |
@@ -90,7 +89,7 @@ jobs:
           else
             echo "uploaded=false" >> "$GITHUB_OUTPUT"
           fi
-          exit 0
+          exit "$code"
 
       - name: Preserve MP4 even if YouTube blocks the upload
         if: always() && steps.prior.outputs.already_uploaded != 'true'
@@ -106,7 +105,7 @@ jobs:
           if-no-files-found: warn
 
       - name: Send Telegram test notification
-        if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+        if: always() && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
         continue-on-error: true
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
@@ -119,7 +118,7 @@ jobs:
           curl --fail --silent --show-error -X POST "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage" --data-urlencode "chat_id=${TELEGRAM_CHAT_ID}" --data-urlencode "text=TEST: BrambleBop Telegram notifications are connected. This is a test message; the Kite Rescue video will be uploaded automatically when YouTube allows it."
 
       - name: Notify Telegram when video upload succeeds
-        if: steps.upload.outputs.uploaded == 'true'
+        if: always() && steps.upload.outputs.uploaded == 'true'
         continue-on-error: true
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
