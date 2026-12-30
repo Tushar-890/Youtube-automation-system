@@ -29,10 +29,11 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           CURRENT_RUN_ID: ${{ github.run_id }}
+          CURRENT_SHA: ${{ github.sha }}
         run: |
           set -euo pipefail
           RUNS="$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/kite-upload-monitor.yml/runs?per_page=100")"
-          if echo "$RUNS" | python -c 'import json,sys,os; d=json.load(sys.stdin); current=int(os.environ["CURRENT_RUN_ID"]); sys.exit(0 if any(r.get("conclusion")=="success" and r.get("id") != current for r in d.get("workflow_runs",[])) else 1)'; then
+          if echo "$RUNS" | python -c 'import json,sys,os; d=json.load(sys.stdin); current=int(os.environ["CURRENT_RUN_ID"]); sys.exit(0 if any(r.get("conclusion")=="success" and r.get("head_sha")==os.environ["CURRENT_SHA"] and r.get("id") != current for r in d.get("workflow_runs",[])) else 1)'; then
             echo "already_uploaded=true" >> "$GITHUB_OUTPUT"
             echo "A previous monitor run completed successfully; no duplicate upload will be made."
           else
