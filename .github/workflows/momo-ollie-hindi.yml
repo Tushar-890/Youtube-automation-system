@@ -1,4 +1,4 @@
-name: BrambleBop Kite Rescue Hindi Cartoon
+name: BrambleBop Momo and Ollie Hindi Long Cartoon
 on:
   workflow_dispatch:
   push:
@@ -13,54 +13,67 @@ concurrency:
 jobs:
   render:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-      - name: Install FFmpeg, Hindi fonts and YouTube uploader
+      - name: Install FFmpeg, Hindi fonts and free voice renderer
         run: |
           sudo apt-get update
           sudo apt-get install -y ffmpeg fonts-noto-core
           python -m pip install --upgrade pip
-          pip install Pillow edge-tts google-api-python-client google-auth
-      - name: Render vertical Hindi cartoon with free Edge TTS
+          pip install Pillow edge-tts
+      - name: Render original long Hindi cartoon episode
         run: |
           mkdir -p output
-          python automation/render_momo_ollie.py --output output/momo-ollie-hindi.mp4
-          cat > output/momo-ollie-story.json <<'JSON'
+          python automation/render_momo_ollie.py --output output/bramblebop-garden-adventure-hindi.mp4
+          cat > output/story.json <<'JSON'
           {
-            "title": "The Great Kite Rescue | मोमो और दोस्तों की पतंग बचाओ",
-            "logline": "मोमो की पतंग उड़ जाती है। ओली आसमान में उड़कर उसे ढूँढता है और गोलू मिलकर पतंग वापस लाने में मदद करता है।",
+            "title": "मोमो, ओली और गोलू का रंग-बिरंगा बगीचा | BrambleBop Hindi Cartoon",
+            "logline": "तीन दोस्त मिलकर बगीचा बनाते हैं, तेज हवा और बारिश से बीजों को बचाते हैं, एक चींटी की मदद करते हैं और प्रकृति की देखभाल करना सीखते हैं।",
             "characters": ["Momo the fox", "Ollie the owl", "Golu the bear"],
-            "ending_message": "मिलकर काम करने से मुश्किल काम भी आसान हो जाता है!"
+            "language": "Hindi",
+            "ending_message": "धैर्य, दया और मिल-जुलकर काम करने से दुनिया और सुंदर बनती है।"
           }
           JSON
-      - name: Verify MP4
+      - name: Verify duration, portrait dimensions, audio and Telegram size
         run: |
-          ffprobe -v error -show_entries format=duration,size:stream=codec_type,width,height -of json output/momo-ollie-hindi.mp4 | tee output/ffprobe.json
+          ffprobe -v error -show_entries format=duration,size:stream=codec_type,width,height -of json output/bramblebop-garden-adventure-hindi.mp4 | tee output/ffprobe.json
           python - <<'PY'
           import json
           d=json.load(open("output/ffprobe.json"))
           v=next(s for s in d["streams"] if s["codec_type"]=="video")
+          duration=float(d["format"]["duration"])
+          size=int(d["format"]["size"])
           assert (v["width"],v["height"])==(1080,1920), v
           assert any(s["codec_type"]=="audio" for s in d["streams"])
-          assert int(d["format"]["size"])>100000
-          print("VERTICAL_MP4_QC=PASS")
+          assert duration >= 540, duration
+          assert size < 48*1024*1024, f"Telegram delivery size limit exceeded: {size} bytes"
+          print(f"LONG_EPISODE_QC=PASS duration={duration:.1f}s size={size}")
           PY
-      - name: Upload Momo and Ollie to BrambleBop as PRIVATE
-        id: upload
+      - name: Send finished MP4 to Telegram for approval
         env:
-          YOUTUBE_TOKEN_JSON: ${{ secrets.YOUTUBE_TOKEN_JSON }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
         run: |
-          python automation/upload_youtube.py output/momo-ollie-hindi.mp4 --privacy private --story output/momo-ollie-story.json
-      - name: Save video and upload details for review
+          test -n "$TELEGRAM_BOT_TOKEN" || (echo "Missing TELEGRAM_BOT_TOKEN repository secret" && exit 1)
+          test -n "$TELEGRAM_CHAT_ID" || (echo "Missing TELEGRAM_CHAT_ID repository secret" && exit 1)
+          curl --fail-with-body --silent --show-error -F "chat_id=$TELEGRAM_CHAT_ID" -F "caption=🎬 BrambleBop — नया 9+ मिनट का हिंदी कार्टून तैयार है! कृपया पूरा वीडियो देखकर approval दें।" -F "supports_streaming=true" -F "video=@output/bramblebop-garden-adventure-hindi.mp4;type=video/mp4" "https://api.telegram.org/bot$TELEGRAM_BOT_TOKEN/sendVideo" -o output/telegram-response.json
+          python - <<'PY'
+          import json
+          r=json.load(open("output/telegram-response.json"))
+          assert r.get("ok") is True, r
+          print("TELEGRAM_DELIVERY=PASS")
+          PY
+      - name: Save rendered video and QC report
         uses: actions/upload-artifact@v4
         with:
-          name: bramblebop-momo-ollie-hindi
+          name: bramblebop-garden-adventure-hindi-review
           path: |
-            output/momo-ollie-hindi.mp4
-            output/momo-ollie-story.json
+            output/bramblebop-garden-adventure-hindi.mp4
+            output/story.json
             output/ffprobe.json
+            output/telegram-response.json
           retention-days: 7
