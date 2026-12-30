@@ -28,7 +28,7 @@ def request_story(channel: str, theme: str) -> dict:
     prompt = f"""
 Create an original, colourful, funny, emotionally engaging Hindi cartoon story for BrambleBop, for children aged 4–9. The recurring hero trio must be Golu (a cheerful golden bear cub wearing a teal hoodie and blue shorts), Chiku (a clever orange fox wearing purple overalls), and Mili (a kind mint-green bunny wearing a yellow star T-shirt and blue shorts). Keep their personalities and visual identities consistent. Build a simple, easy-to-follow adventure with clear cause-and-effect, gentle humour, teamwork, and a warm ending.
 Theme seed: {theme or "invent a fresh, colourful playground adventure with a surprising but child-friendly problem"}.
-Target spoken runtime: 10 to 12 minutes, approximately 1,500 to 1,700 spoken words. Do not stop early; give every scene substantial dialogue and complete the full episode.
+Target spoken runtime: 10 to 12 minutes, approximately 1,600 to 1,700 spoken words. Do not stop early; give every scene substantial dialogue and complete the full episode.
 Write the entire story, all dialogue, narration, and scene descriptions in natural, lively Hindi using Devanagari script. Keep character names simple and consistent. Make it genuinely entertaining, with a strong opening hook,
 clear character motivations, escalating complications, visual comedy, emotional payoff, and
 a satisfying ending. Do not imitate existing films, shows, books, creators, or copyrighted
@@ -59,7 +59,7 @@ Return ONLY valid JSON with this exact structure:
   "ending_message": "brief takeaway shown through the story, not preached"
 }}
 Create 12 to 18 scenes. Dialogue must carry the story. Every scene must contain meaningful
-visual action and dialogue. Ensure all spoken dialogue is in Hindi Devanagari and totals 1,300 to 1,500 Hindi words. Do not summarize scenes or compress dialogue. Finish all 12 to 18 scenes before returning JSON.
+visual action and dialogue. Ensure all spoken dialogue is in Hindi Devanagari and totals 1,600 to 1,700 Hindi words. Do not summarize scenes or compress dialogue. Finish all 12 to 18 scenes before returning JSON.
 """
 
     url = f"{API_ROOT}/{MODEL}:generateContent?key={key}"
@@ -109,7 +109,7 @@ visual action and dialogue. Ensure all spoken dialogue is in Hindi Devanagari an
             break
         expand_prompt = f"""
 The following BrambleBop episode draft is structurally complete but has only {words} spoken words.
-Expand the existing episode to 1,300-1,500 Hindi spoken words. Preserve its title, premise, characters,
+Expand the existing episode to 1,600-1,700 Hindi spoken words. Preserve its title, premise, characters,
 scene order, and ending. Add natural, entertaining dialogue to the existing scenes; deepen reactions,
 comic timing, and character interaction. Do not add filler, repeat lines, or change the story's meaning.
 Return the COMPLETE revised story as valid JSON using exactly the same schema and all existing fields. Keep the three recurring characters Golu, Chiku, and Mili and their established designs unchanged.
@@ -186,7 +186,7 @@ def validate_story(story: dict) -> None:
             spoken.append(line["text"])
 
     words = len(re.findall(r"\b[\w’'-]+\b", " ".join(spoken)))
-    if words < 1100:
+    if words < 1450:
         raise ValueError(f"Story is too short: {words} spoken words; need at least 1,100.")
     story["estimated_spoken_words"] = words
 
