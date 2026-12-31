@@ -4,7 +4,7 @@ from automation.generate_daily_package import validate
 def story(kind, title, count, text="यह एक नई हिंदी कहानी है।"):
     return {"format":kind,"title":title,"scenes":[
         {"location":"बगीचा","visual_description":"दोस्त दौड़ते हैं और गेंद पकड़ते हैं।",
-         "dialogue":[{"speaker":"Golu","text":text* (100 if kind=="full" else 14)}]}
+         "dialogue":[{"speaker":"Golu","text":text* (19 if kind=="full" else 8)}]}
         for _ in range(count)
     ]}
 
