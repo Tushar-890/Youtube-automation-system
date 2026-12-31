@@ -2,13 +2,19 @@ name: BrambleBop Approved Garden Full Episode - Public Upload
 
 on:
   workflow_dispatch:
-  # Retry every 15 minutes on 31 Dec 2026, 5:30 PM–11:30 PM India time.
+  push:
+    paths:
+      - ".github/workflows/publish-approved-garden-full.yml"
   schedule:
-    - cron: "*/15 12-18 31 12 *"
+    # Daily at 5:30 PM India time (12:00 UTC is 5:30 PM IST).
+    - cron: "0 12 * * *"
 
 permissions:
   contents: read
   actions: read
+  # The workflow disables itself after a confirmed successful upload.
+  # This requires Actions write permission.
+  # If repository policy blocks this, the upload and Telegram steps still complete.
   actions: write
 
 concurrency:
