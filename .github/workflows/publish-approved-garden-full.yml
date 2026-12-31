@@ -2,22 +2,12 @@ name: BrambleBop Approved Garden Full Episode - Public Upload
 
 on:
   workflow_dispatch:
-  push:
-    paths:
-      - ".github/workflows/publish-approved-garden-full.yml"
-  schedule:
-    # Daily at 5:30 PM India time (12:00 UTC is 5:30 PM IST).
-    - cron: "0 12 * * *"
 
 permissions:
   contents: read
-  # The workflow disables itself after a confirmed successful upload.
-  # This requires Actions write permission.
-  # If repository policy blocks this, the upload and Telegram steps still complete.
-  actions: write
 
 concurrency:
-  group: bramblebop-approved-garden-public-upload
+  group: bramblebop-youtube-publishing
   cancel-in-progress: false
 
 jobs:
@@ -50,7 +40,7 @@ jobs:
           d=json.load(open("output/ffprobe-publish.json"))
           v=next(s for s in d["streams"] if s["codec_type"]=="video")
           duration=float(d["format"]["duration"])
-          assert (v["width"],v["height"]) == (1080,1920), v
+          assert (v["width"],v["height"]) == (1920,1080), v
           assert duration >= 540, duration
           assert any(s["codec_type"]=="audio" for s in d["streams"])
           print(f"APPROVED_FULL_EPISODE_QC=PASS duration={duration:.2f}s")
@@ -68,7 +58,7 @@ jobs:
           python automation/upload_youtube.py output/bramblebop-garden-adventure-hindi.mp4 --privacy public --story output/story.json 2>&1 | tee output/upload.log
 
       - name: Notify only after confirmed public upload
-        if: success() && steps.upload.outcome == 'success'
+        if: success() && steps.upload.outcome == 'success' && steps.upload.outputs.already_exists != 'true'
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
@@ -80,8 +70,3 @@ jobs:
           RESPONSE="$(curl --fail --silent --show-error -X POST "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage" --data-urlencode "chat_id=${TELEGRAM_CHAT_ID}" --data-urlencode "text=✅ BrambleBop full episode is now PUBLIC on YouTube: ${VIDEO_URL}")"
           echo "$RESPONSE" | python -c 'import json,sys; d=json.load(sys.stdin); assert d.get("ok") is True, d'
 
-      - name: Disable this one-time publishing workflow after success
-        if: success()
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: gh api --method PUT "repos/${GITHUB_REPOSITORY}/actions/workflows/publish-approved-garden-full.yml/disable"
