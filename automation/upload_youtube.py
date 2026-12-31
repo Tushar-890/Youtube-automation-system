@@ -92,19 +92,19 @@ def main():
         output_path = os.environ.get("GITHUB_OUTPUT")
         if output_path:
             with open(output_path, "a", encoding="utf-8") as output:
-                output.write("video_id=" + existing_id + "\\n")
-                output.write("video_url=" + url + "\\n")
-                output.write("already_exists=true\\n")
+                output.write("video_id=" + existing_id + "\n")
+                output.write("video_url=" + url + "\n")
+                output.write("already_exists=true\n")
         return
 
     logline = str(story.get("logline") or "बच्चों के लिए एक मज़ेदार हिंदी कार्टून कहानी।").strip()
     ending = str(story.get("ending_message") or "").strip()
     description = (
-        "BrambleBop की ओर से बच्चों और परिवार के लिए एक मज़ेदार हिंदी कार्टून कहानी.\\n\\n"
+        "BrambleBop की ओर से बच्चों और परिवार के लिए एक मज़ेदार हिंदी कार्टून कहानी.\n\n"
         + logline
-        + ("\\n\\nसीख: " + ending if ending else "")
-        + "\\n\\n#BrambleBop #HindiCartoon #KidsStories"
-        + "\\n\\nBrambleBop-Upload-Fingerprint: " + fingerprint
+        + ("\n\nसीख: " + ending if ending else "")
+        + "\n\n#BrambleBop #HindiCartoon #KidsStories"
+        + "\n\nBrambleBop-Upload-Fingerprint: " + fingerprint
     )
 
     request = youtube.videos().insert(
@@ -135,8 +135,8 @@ def main():
     output_path = os.environ.get("GITHUB_OUTPUT")
     if output_path:
         with open(output_path, "a", encoding="utf-8") as output:
-            output.write("video_id=" + video_id + "\\n")
-            output.write("video_url=" + video_url + "\\n")
+            output.write("video_id=" + video_id + "\n")
+            output.write("video_url=" + video_url + "\n")
 
 
 if __name__ == "__main__":
