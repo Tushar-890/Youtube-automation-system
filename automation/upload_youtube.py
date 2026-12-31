@@ -14,7 +14,7 @@ SCOPES = [
 ]
 
 
-def find_existing_upload(youtube, fingerprint):
+def find_existing_upload(youtube, fingerprint, title):
     """Find a prior upload of these exact bytes in this channel's recent uploads."""
     channel = youtube.channels().list(
         part="contentDetails", mine=True
@@ -38,7 +38,8 @@ def find_existing_upload(youtube, fingerprint):
             marker = "BrambleBop-Upload-Fingerprint: " + fingerprint
             for video in videos:
                 description = video.get("snippet", {}).get("description", "")
-                if marker in description:
+                existing_title = video.get("snippet", {}).get("title", "").strip()
+                if marker in description or existing_title == title:
                     return video["id"]
         checked += len(ids)
         page_token = page.get("nextPageToken")
@@ -75,7 +76,13 @@ def main():
     if not any(c["id"] == EXPECTED_CHANNEL_ID for c in channels):
         raise RuntimeError("Wrong YouTube channel. Upload cancelled.")
 
-    existing_id = find_existing_upload(youtube, fingerprint)
+    story = {}
+    if args.story:
+        with open(args.story, encoding="utf-8") as f:
+            story = json.load(f)
+    title = str(story.get("title") or "BrambleBop | Hindi Cartoon Story").strip()[:100]
+
+    existing_id = find_existing_upload(youtube, fingerprint, title)
     if existing_id:
         url = "https://www.youtube.com/watch?v=" + existing_id
         print("YOUTUBE_UPLOAD_SKIPPED_DUPLICATE=true")
@@ -90,12 +97,6 @@ def main():
                 output.write("already_exists=true\\n")
         return
 
-    story = {}
-    if args.story:
-        with open(args.story, encoding="utf-8") as f:
-            story = json.load(f)
-
-    title = str(story.get("title") or "BrambleBop | Hindi Cartoon Story").strip()[:100]
     logline = str(story.get("logline") or "बच्चों के लिए एक मज़ेदार हिंदी कार्टून कहानी।").strip()
     ending = str(story.get("ending_message") or "").strip()
     description = (
