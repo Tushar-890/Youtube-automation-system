@@ -1,13 +1,15 @@
 name: BrambleBop Kite Rescue Short Upload
 
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
 
 permissions:
   contents: read
   actions: read
+
+concurrency:
+  group: bramblebop-youtube-publishing
+  cancel-in-progress: false
 
 jobs:
   upload-approved-short:
@@ -48,7 +50,7 @@ jobs:
           python automation/upload_youtube.py output/momo-ollie-hindi.mp4 --privacy public --story output/momo-ollie-story.json 2>&1 | tee output/upload.log
 
       - name: Send Telegram confirmation only after upload
-        if: success() && steps.upload.outcome == 'success'
+        if: success() && steps.upload.outcome == 'success' && steps.upload.outputs.already_exists != 'true'
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
