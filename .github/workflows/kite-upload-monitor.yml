@@ -1,32 +1,23 @@
-name: BrambleBop Approved Kite Short - Public Upload
+name: BrambleBop Kite Rescue Short Upload
 
-"on":
-  workflow_dispatch:
+on:
   push:
-    paths:
-      - ".github/workflows/kite-upload-monitor.yml"
-  # Retry every 15 minutes on 31 Dec 2026, 3:30 PM–11:30 PM India time.
-  schedule:
-    - cron: "*/15 10-18 31 12 *"
+    branches: [main]
+  workflow_dispatch:
 
 permissions:
   contents: read
   actions: read
-  actions: write
-
-concurrency:
-  group: bramblebop-approved-kite-public-upload
-  cancel-in-progress: false
 
 jobs:
   upload-approved-short:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - name: Check out upload script
+      - name: Check out repository
         uses: actions/checkout@v4
 
-      - name: Download the already-approved Kite Rescue short
+      - name: Download approved Kite Rescue video
         uses: actions/download-artifact@v4
         with:
           name: bramblebop-kite-rescue-ready-to-upload
@@ -35,29 +26,20 @@ jobs:
           run-id: 52696921745
           github-token: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Verify approved short file and metadata
+      - name: Verify video
         run: |
           set -euo pipefail
           test -s output/momo-ollie-hindi.mp4
           test -s output/momo-ollie-story.json
           sudo apt-get update
           sudo apt-get install -y ffmpeg
-          ffprobe -v error -show_entries format=duration,size:stream=codec_type,width,height -of json output/momo-ollie-hindi.mp4 | tee output/ffprobe.json
-          python - <<'PY'
-          import json
-          d=json.load(open("output/ffprobe.json"))
-          v=next(s for s in d["streams"] if s["codec_type"]=="video")
-          duration=float(d["format"]["duration"])
-          assert (v["width"],v["height"]) == (1080,1920), v
-          assert 60 <= duration <= 180, duration
-          assert any(s["codec_type"]=="audio" for s in d["streams"])
-          print(f"APPROVED_KITE_SHORT_QC=PASS duration={duration:.2f}s")
-          PY
+          ffprobe -v error -show_entries format=duration:stream=codec_type,width,height -of json output/momo-ollie-hindi.mp4 > output/ffprobe.json
+          python -c 'import json; d=json.load(open("output/ffprobe.json")); v=next(s for s in d["streams"] if s["codec_type"]=="video"); assert (v["width"],v["height"])==(1080,1920); assert 60<=float(d["format"]["duration"])<=180; assert any(s["codec_type"]=="audio" for s in d["streams"]); print("KITE_QC=PASS")'
 
-      - name: Install YouTube upload dependencies
+      - name: Install upload dependencies
         run: pip install google-api-python-client google-auth
 
-      - name: Publish approved Kite Rescue Short publicly
+      - name: Upload approved Short publicly
         id: upload
         env:
           YOUTUBE_TOKEN_JSON: ${{ secrets.YOUTUBE_TOKEN_JSON }}
@@ -65,7 +47,7 @@ jobs:
           set -euo pipefail
           python automation/upload_youtube.py output/momo-ollie-hindi.mp4 --privacy public --story output/momo-ollie-story.json 2>&1 | tee output/upload.log
 
-      - name: Notify only after confirmed public upload
+      - name: Send Telegram confirmation only after upload
         if: success() && steps.upload.outcome == 'success'
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
@@ -74,12 +56,5 @@ jobs:
           set -euo pipefail
           VIDEO_ID="$(sed -n 's/^Video ID: //p' output/upload.log | tail -n 1)"
           test -n "$VIDEO_ID"
-          VIDEO_URL="https://www.youtube.com/watch?v=$VIDEO_ID"
-          RESPONSE="$(curl --fail --silent --show-error -X POST "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage" --data-urlencode "chat_id=${TELEGRAM_CHAT_ID}" --data-urlencode "text=✅ BrambleBop Short is now PUBLIC on YouTube: ${VIDEO_URL}")"
-          echo "$RESPONSE" | python -c 'import json,sys; d=json.load(sys.stdin); assert d.get("ok") is True, d'
-
-      - name: Disable this one-time publishing workflow after success
-        if: success()
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: gh api --method PUT "repos/${GITHUB_REPOSITORY}/actions/workflows/kite-upload-monitor.yml/disable"
+          RESPONSE="$(curl --fail --silent --show-error -X POST "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage" --data-urlencode "chat_id=${TELEGRAM_CHAT_ID}" --data-urlencode "text=✅ BrambleBop Short is now PUBLIC on YouTube: https://www.youtube.com/watch?v=${VIDEO_ID}")"
+          echo "$RESPONSE" | python -c 'import json,sys; assert json.load(sys.stdin).get("ok") is True'
