@@ -1,11 +1,13 @@
-name: Verify BrambleBop YouTube Upload Guard
+name: Verify BrambleBop Automation Safeguards
 
 on:
   push:
     branches: [main]
     paths:
       - "automation/upload_youtube.py"
+      - "automation/generate_daily_package.py"
       - "tests/test_upload_dedupe.py"
+      - "tests/test_daily_package.py"
       - ".github/workflows/verify-upload-guard.yml"
   workflow_dispatch:
 
@@ -13,7 +15,7 @@ permissions:
   contents: read
 
 jobs:
-  test-upload-guard:
+  verify:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -23,7 +25,9 @@ jobs:
           python-version: "3.11"
       - name: Install uploader dependencies
         run: pip install google-api-python-client google-auth
-      - name: Compile uploader and tests
-        run: python -m py_compile automation/upload_youtube.py tests/test_upload_dedupe.py
-      - name: Test duplicate detection without uploading
-        run: python -m unittest tests/test_upload_dedupe.py -v
+      - name: Compile automation and tests
+        run: python -m py_compile automation/upload_youtube.py automation/generate_daily_package.py tests/test_upload_dedupe.py tests/test_daily_package.py
+      - name: Run duplicate-upload and daily-package tests
+        run: |
+          python -m unittest tests/test_upload_dedupe.py -v
+          python -m unittest tests/test_daily_package.py -v
