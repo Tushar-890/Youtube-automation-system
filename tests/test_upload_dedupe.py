@@ -14,9 +14,14 @@ class Request:
 class FakeYoutube:
     def __init__(self, video):
         self.video = video
-        self.channels = self
-        self.playlistItems = self
-        self.videos = self
+    def channels(self):
+        return self
+
+    def playlistItems(self):
+        return self
+
+    def videos(self):
+        return self
 
     def list(self, **kwargs):
         if "mine" in kwargs:
