@@ -85,10 +85,18 @@ personalities, and voices. Use EXACTLY the same character designs and voices in 
 Tomorrow must be able to use a new cast. No copyrighted characters or imitation of existing shows.
 
 Create exactly FOUR ORIGINAL and DIFFERENT stories, in this order:
-1. full episode: 1,350–1,850 Hindi spoken words, 12–18 scenes, target 10–13 minutes.
-2. short: 170–330 Hindi spoken words, 4–7 scenes, target 1–2 minutes.
-3. full episode: 1,350–1,850 Hindi spoken words, 12–18 scenes, target 10–13 minutes.
-4. short: 170–330 Hindi spoken words, 4–7 scenes, target 1–2 minutes.
+1. full episode: 1,350–1,850 Hindi spoken words, exactly 14 scenes, target 10–13 minutes.
+2. short: 170–330 Hindi spoken words, exactly 5 scenes, target 1–2 minutes.
+3. full episode: 1,350–1,850 Hindi spoken words, exactly 14 scenes, target 10–13 minutes.
+4. short: 170–330 Hindi spoken words, exactly 5 scenes, target 1–2 minutes.
+
+CRITICAL LENGTH AND STRUCTURE RULES:
+- Each full episode needs 14 fully written scenes, not summaries.
+- Each full-episode scene must contain 95–135 spoken Hindi words across dialogue lines; aim for 105–125 words per scene.
+- Each Short scene must contain 35–65 spoken Hindi words; aim for 40–55 words per scene.
+- Every scene needs substantial dialogue; never use one-line placeholder dialogue.
+- Number scenes consecutively from 1. Never omit a scene.
+- Internally count dialogue words for every video and expand or rewrite any story outside its required range.
 Every story must have its own premise, conflict, actions, jokes, resolution and title. Do not recycle a story
 or simply cut scenes from a full episode to make a Short. Dialogue and narration must be natural Hindi in
 Devanagari. Each scene must describe visible character actions, movement, expression, props and location.
@@ -111,7 +119,7 @@ Return ONLY valid JSON in this structure:
 Do not omit dialogue or shorten stories. Return complete JSON only.
 """
     body={"contents":[{"parts":[{"text":prompt}]}],
-          "generationConfig":{"temperature":0.9,"responseMimeType":"application/json","maxOutputTokens":16384}}
+          "generationConfig":{"temperature":0.9,"responseMimeType":"application/json","maxOutputTokens":24576}}
     req=urllib.request.Request(f"{API_ROOT}/{MODEL}:generateContent?key={key}",
         data=json.dumps(body).encode(),headers={"Content-Type":"application/json"},method="POST")
     last=None
