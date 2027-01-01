@@ -43,7 +43,7 @@ def validate(package, history):
             raise ValueError("All four video titles must be non-empty and unique")
         titles.append(title)
         scenes = story.get("scenes")
-        low, high = (12, 18) if kind == "full" else (4, 7)
+        low, high = (5, 5) if kind == "full" else (3, 3)
         if not isinstance(scenes, list) or not low <= len(scenes) <= high:
             raise ValueError(f"{title}: expected {low}–{high} scenes")
         spoken = []
@@ -61,12 +61,21 @@ def validate(package, history):
                     raise ValueError(f"{title}: unknown speaker {speaker}")
                 spoken.append(text)
         total = words(" ".join(spoken))
-        minimum, maximum = (1350, 1850) if kind == "full" else (170, 330)
+        minimum, maximum = (330, 440) if kind == "full" else (105, 145)
         if not minimum <= total <= maximum:
             raise ValueError(f"{title}: {total} spoken words; expected {minimum}–{maximum}")
-        if not re.search(r"[\u0900-\u097F]", " ".join(spoken)):
-            raise ValueError(f"{title}: dialogue must be in Hindi Devanagari")
+        song = story.get("song")
+        if not isinstance(song, dict) or not song.get("title") or not song.get("lyrics"):
+            raise ValueError(f"{title}: an original song with title and lyrics is required")
+        lyric_words = words(song["lyrics"])
+        song_min, song_max = (60, 90) if kind == "full" else (25, 45)
+        if not song_min <= lyric_words <= song_max:
+            raise ValueError(f"{title}: song has {lyric_words} words; expected {song_min}–{song_max}")
+        if not re.search(r"[\u0900-\u097F]", " ".join(spoken) + " " + song["lyrics"]):
+            raise ValueError(f"{title}: dialogue and song must be in Hindi Devanagari")
         story["estimated_spoken_words"] = total
+        story["estimated_song_words"] = lyric_words
+        story["estimated_duration_minutes"] = "3–4" if kind == "full" else "1–1.2"
     package["date"] = package.get("date") or date.today().isoformat()
     package["characters"] = cast
     return package
@@ -84,23 +93,28 @@ Create a fresh cast of 3–5 original animal characters with distinctive species
 personalities, and voices. Use EXACTLY the same character designs and voices in all four scripts today.
 Tomorrow must be able to use a new cast. No copyrighted characters or imitation of existing shows.
 
-Create exactly FOUR ORIGINAL and DIFFERENT stories, in this order:
-1. full episode: 1,350–1,850 Hindi spoken words, exactly 14 scenes, target 10–13 minutes.
-2. short: 170–330 Hindi spoken words, exactly 5 scenes, target 1–2 minutes.
-3. full episode: 1,350–1,850 Hindi spoken words, exactly 14 scenes, target 10–13 minutes.
-4. short: 170–330 Hindi spoken words, exactly 5 scenes, target 1–2 minutes.
+Create exactly FOUR ORIGINAL and DIFFERENT musical stories, in this order:
+1. full episode: 3–4 minutes, exactly 5 scenes, 330–440 spoken Hindi words PLUS one original 60–90-word song.
+2. Short: 1–1.2 minutes, exactly 3 scenes, 105–145 spoken Hindi words PLUS one original 25–45-word song.
+3. full episode: 3–4 minutes, exactly 5 scenes, 330–440 spoken Hindi words PLUS one original 60–90-word song.
+4. Short: 1–1.2 minutes, exactly 3 scenes, 105–145 spoken Hindi words PLUS one original 25–45-word song.
 
 CRITICAL LENGTH AND STRUCTURE RULES:
-- Each full episode needs 14 fully written scenes, not summaries.
-- Each full-episode scene must contain 95–135 spoken Hindi words across dialogue lines; aim for 105–125 words per scene.
-- Each Short scene must contain 35–65 spoken Hindi words; aim for 40–55 words per scene.
+- Full episodes need exactly 5 fully written scenes; Shorts exactly 3.
+- Each scene needs natural, substantial Hindi dialogue and visible action.
+- Every video must contain its own original, child-friendly Hindi rhyme/song with a repeated chorus.
+- Include the complete song separately in a "song" object with title, lyrics, and musical_style.
+- Make each song part of the story, with visible singing and character action.
+- Full-episode dialogue must be 330–440 words; Short dialogue 105–145 words.
+- Full songs must be 60–90 words; Short songs 25–45 words.
 - Every scene needs substantial dialogue; never use one-line placeholder dialogue.
 - Number scenes consecutively from 1. Never omit a scene.
 - Internally count dialogue words for every video and expand or rewrite any story outside its required range.
 Every story must have its own premise, conflict, actions, jokes, resolution and title. Do not recycle a story
-or simply cut scenes from a full episode to make a Short. Dialogue and narration must be natural Hindi in
+or simply cut scenes from a full episode to make a Short. Dialogue, narration and lyrics must be natural Hindi in
 Devanagari. Each scene must describe visible character actions, movement, expression, props and location.
-Use simple cause-and-effect that children can follow. Do not use long moral speeches.
+Songs must be original, rhythmic, easy for ages 4–9 to sing, with no borrowed lyrics or melodies. Use simple
+cause-and-effect that children can follow. Do not use long moral speeches.
 
 Return ONLY valid JSON in this structure:
 {{
