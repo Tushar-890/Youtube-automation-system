@@ -1,6 +1,11 @@
 name: BrambleBop Daily Story Package
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - "automation/generate_daily_package.py"
+      - ".github/workflows/daily-story-package.yml"
   schedule:
     - cron: "5 0 * * *"
   workflow_dispatch:
