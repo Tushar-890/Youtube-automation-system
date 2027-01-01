@@ -123,11 +123,12 @@ Return ONLY valid JSON in this structure:
  "videos":[
   {{
    "slot":1,"format":"full","title":"...","logline":"...","ending_message":"...",
+   "song":{{"title":"...","lyrics":"...","musical_style":"..."}},
    "scenes":[{{"scene_number":1,"location":"...","time_of_day":"...","visual_description":"...","dialogue":[{{"speaker":"Narrator or exact character name","text":"..."}}],"sound_cues":["..."]}}]
   }},
-  {{"slot":2,"format":"short","title":"...","logline":"...","ending_message":"...","scenes":[...]}},
-  {{"slot":3,"format":"full","title":"...","logline":"...","ending_message":"...","scenes":[...]}},
-  {{"slot":4,"format":"short","title":"...","logline":"...","ending_message":"...","scenes":[...]}}
+  {{"slot":2,"format":"short","title":"...","logline":"...","ending_message":"...","song":{{"title":"...","lyrics":"...","musical_style":"..."}},"scenes":[...]}},
+  {{"slot":3,"format":"full","title":"...","logline":"...","ending_message":"...","song":{{"title":"...","lyrics":"...","musical_style":"..."}},"scenes":[...]}},
+  {{"slot":4,"format":"short","title":"...","logline":"...","ending_message":"...","song":{{"title":"...","lyrics":"...","musical_style":"..."}},"scenes":[...]}}
  ]
 }}
 Do not omit dialogue or shorten stories. Return complete JSON only.
