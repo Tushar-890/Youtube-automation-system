@@ -1,19 +1,19 @@
 import unittest
 from automation.generate_daily_package import validate
 
-def story(kind, title, count, text="यह एक नई हिंदी कहानी है।"):
-    return {"format":kind,"title":title,"scenes":[
-        {"location":"बगीचा","visual_description":"दोस्त दौड़ते हैं और गेंद पकड़ते हैं।",
-         "dialogue":[{"speaker":"Golu","text":text* (19 if kind=="full" else 8)}]}
-        for _ in range(count)
-    ]}
+def story(kind, title, count):
+    dialogue = ("चलो मिलकर गाएँ और खेलें, आज नया कमाल करेंगे। " * (7 if kind == "full" else 3)).strip()
+    lyric = ("ताली बजाओ, मुस्कुराओ, मिलकर नया रंग सजाओ। " * (8 if kind == "full" else 4)).strip()
+    return {"format":kind,"title":title,"song":{"title":"मस्ती का गीत","lyrics":lyric,"musical_style":"बच्चों का चंचल ताल वाला गीत"},
+      "scenes":[{"location":"बगीचा","visual_description":"दोस्त दौड़ते हैं और गेंद पकड़ते हैं।",
+        "dialogue":[{"speaker":"Golu","text":dialogue}]} for _ in range(count)]}
 
 class DailyPackageTests(unittest.TestCase):
     def package(self):
-        return {"date":"2026-12-31",
+        return {"date":"2027-01-01",
           "characters":[{"name":"Golu"},{"name":"Mili"},{"name":"Chiku"}],
-          "videos":[story("full","कहानी एक",12),story("short","कहानी दो",4),
-                    story("full","कहानी तीन",12),story("short","कहानी चार",4)]}
+          "videos":[story("full","कहानी एक",5),story("short","कहानी दो",3),
+                    story("full","कहानी तीन",5),story("short","कहानी चार",3)]}
     def test_valid_four_video_package(self):
         self.assertEqual(len(validate(self.package(),{})["videos"]),4)
     def test_rejects_previous_day_character_reuse(self):
