@@ -137,7 +137,20 @@ def main():
     a=p.parse_args()
     history_path=Path(a.history)
     history=json.loads(history_path.read_text(encoding="utf-8")) if history_path.exists() else {}
-    package=validate(generate(a.theme,history),history)
+    package = None
+    last_error = None
+    for attempt in range(1, 6):
+        try:
+            draft = generate(a.theme, history, str(last_error) if last_error else "")
+            package = validate(draft, history)
+            break
+        except (ValueError, RuntimeError, KeyError, TypeError, AttributeError) as exc:
+            last_error = exc
+            print(f"DAILY_PACKAGE_ATTEMPT_{attempt}_FAILED: {exc}", file=sys.stderr, flush=True)
+            if attempt == 5:
+                raise RuntimeError(f"Could not generate a valid daily package after {attempt} complete attempts: {exc}") from exc
+    if package is None:
+        raise RuntimeError("Daily package generation ended without a validated package")
     out=Path(a.output); out.parent.mkdir(parents=True,exist_ok=True)
     out.write_text(json.dumps(package,ensure_ascii=False,indent=2)+"\n",encoding="utf-8")
     history_path.parent.mkdir(parents=True,exist_ok=True)
