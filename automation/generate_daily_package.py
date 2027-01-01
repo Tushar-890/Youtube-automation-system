@@ -71,14 +71,14 @@ def validate(package, history):
     package["characters"] = cast
     return package
 
-def generate(theme, history):
+def generate(theme, history, repair_feedback=""):
     key = os.environ.get("GEMINI_API_KEY")
     if not key:
         raise RuntimeError("GEMINI_API_KEY secret is missing")
     avoid = ", ".join(history.get("previous_character_names", [])) or "none recorded"
     prompt = f"""
 Create a COMPLETE daily production package for BrambleBop, a Hindi children's cartoon channel for ages 4–9.
-Date: {date.today().isoformat()}. Optional theme seed: {theme or "invent four distinct adventures"}.
+Date: {date.today().isoformat()}. Optional theme seed: {theme or "invent four distinct adventures"}.\n{("CORRECTION REQUIRED: The previous draft failed validation: " + repair_feedback + ". Regenerate the COMPLETE package and obey every numeric requirement exactly. Do not explain the correction.") if repair_feedback else ""}
 Previous day's character names that MUST NOT be reused: {avoid}.
 Create a fresh cast of 3–5 original animal characters with distinctive species, silhouettes, clothing, colours,
 personalities, and voices. Use EXACTLY the same character designs and voices in all four scripts today.
@@ -111,7 +111,7 @@ Return ONLY valid JSON in this structure:
 Do not omit dialogue or shorten stories. Return complete JSON only.
 """
     body={"contents":[{"parts":[{"text":prompt}]}],
-          "generationConfig":{"temperature":0.9,"responseMimeType":"application/json","maxOutputTokens":8192}}
+          "generationConfig":{"temperature":0.9,"responseMimeType":"application/json","maxOutputTokens":16384}}
     req=urllib.request.Request(f"{API_ROOT}/{MODEL}:generateContent?key={key}",
         data=json.dumps(body).encode(),headers={"Content-Type":"application/json"},method="POST")
     last=None
