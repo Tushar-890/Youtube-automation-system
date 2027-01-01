@@ -2,8 +2,8 @@ import unittest
 from automation.generate_daily_package import validate
 
 def story(kind, title, count):
-    dialogue = ("चलो मिलकर गाएँ और खेलें, आज नया कमाल करेंगे। " * (6 if kind == "full" else 5)).strip()
-    lyric = ("ताली बजाओ, मुस्कुराओ, मिलकर नया रंग सजाओ। " * (8 if kind == "full" else 4)).strip()
+    dialogue = ("चलो मिलकर गाएँ और खेलें, आज नया कमाल करेंगे। " * (6 if kind == "full" else 3)).strip()
+    lyric = ("ताली बजाओ, मुस्कुराओ, मिलकर नया रंग सजाओ। " * (4 if kind == "full" else 2)).strip()
     return {"format":kind,"title":title,"song":{"title":"मस्ती का गीत","lyrics":lyric,"musical_style":"बच्चों का चंचल ताल वाला गीत"},
       "scenes":[{"location":"बगीचा","visual_description":"दोस्त दौड़ते हैं और गेंद पकड़ते हैं।",
         "dialogue":[{"speaker":"Golu","text":dialogue}]} for _ in range(count)]}
